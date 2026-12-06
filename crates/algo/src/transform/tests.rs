@@ -366,3 +366,44 @@ fn homography_is_identity() {
     assert!(!Homography([1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]).is_identity());
     assert!(!Homography([1.0, 0.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]).is_identity());
 }
+
+/// A quarter turn and a mirror map pixel centres onto pixel centres, so the
+/// direct-copy path must return exactly the source pixels (no filtering).
+#[test]
+fn orthogonal_warps_copy_pixels_exactly() {
+    let src = Rect::new(0, 0, 4, 3);
+    let mut s = Surface::new(PixelFormat::RGBA8);
+    for y in 0..3 {
+        for x in 0..4 {
+            s.write_pixel(x, y, &[x as f32 / 10.0, y as f32 / 10.0, 0.5, 1.0]);
+        }
+    }
+
+    // 90° clockwise about the origin, translated into positive coordinates:
+    // (x, y) -> (3 - y, x).
+    let quarter = Homography([0.0, -1.0, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    assert!(OrthoMap::from_inverse(&quarter.inverse().unwrap()).is_some(), "the fast path must claim a quarter turn");
+    let out = warp_surface(&s, src, &quarter, Interp::Bicubic).unwrap();
+    for y in 0..4 {
+        for x in 0..3 {
+            assert_eq!(out.pixel(x, y), s.pixel(y, 2 - x), "({x}, {y})");
+        }
+    }
+    assert_eq!(out.pixel(-1, 0), vec![0.0; 4], "the padded edge is transparent");
+
+    // Horizontal mirror: (x, y) -> (3 - x, y). The source corners land on
+    // -1 and 3, so the four covered columns start at -1.
+    let mirror = Homography([-1.0, 0.0, 3.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+    assert!(OrthoMap::from_inverse(&mirror.inverse().unwrap()).is_some());
+    let out = warp_surface(&s, src, &mirror, Interp::Bilinear).unwrap();
+    for y in 0..3 {
+        for x in -1..3 {
+            assert_eq!(out.pixel(x, y), s.pixel(2 - x, y), "({x}, {y})");
+        }
+    }
+    assert_eq!(out.pixel(3, 0), vec![0.0; 4], "the mirrored past-edge is transparent");
+
+    // A non-orthogonal map still takes the projective sampler.
+    let skew = Homography([1.0, 0.4, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+    assert!(OrthoMap::from_inverse(&skew.inverse().unwrap()).is_none());
+}

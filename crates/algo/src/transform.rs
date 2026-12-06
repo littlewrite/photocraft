@@ -628,6 +628,12 @@ fn warp(
     if dst.is_empty() {
         return Ok(out);
     }
+    // A quarter turn, half turn or mirror moves pixel centres onto pixel
+    // centres. Copy them directly instead of running the projective sampler
+    // over a whole photo (a 20 MP quarter turn took ~1.8 s on a tablet).
+    if clip.is_none() && !crop_bilinear && let Some(map) = OrthoMap::from_inverse(&inv) {
+        return warp_orthogonal(src, src_rect, &inv, map, dst, ctl);
+    }
     let n = fmt.channels();
     let a = n - 1;
     let tile_count = dst.tiles().count();
@@ -833,6 +839,123 @@ fn warp(
     #[cfg(target_arch = "wasm32")]
     for tile in tiles {
         warp_and_write(&tile)?;
+    }
+    if ctl.cancelled() {
+        return Ok(Surface::new(fmt));
+    }
+    let mut out = out.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
+    out.prune();
+    Ok(out)
+}
+
+/// An exact axis-aligned pixel permutation: each destination pixel centre maps
+/// to a source pixel centre. Built from the inverse homography so the mapping
+/// can be applied with integer arithmetic.
+#[derive(Clone, Copy)]
+struct OrthoMap {
+    /// Source x = a·x + b·y + off_x.
+    a: i64,
+    b: i64,
+    /// Source y = c·x + d·y + off_y.
+    c: i64,
+    d: i64,
+    off_x: i64,
+    off_y: i64,
+}
+
+impl OrthoMap {
+    fn from_inverse(inv: &Homography) -> Option<Self> {
+        let m = &inv.0;
+        if !m.iter().all(|v| v.is_finite()) || (m[8] - 1.0).abs() > 1e-9 || m[6].abs() > 1e-9 || m[7].abs() > 1e-9 {
+            return None;
+        }
+        let quant = |v: f64| {
+            let r = v.round();
+            ((v - r).abs() < 1e-9 && r.abs() <= 1.0).then_some(r as i64)
+        };
+        let (a, b, c, d) = (quant(m[0])?, quant(m[1])?, quant(m[3])?, quant(m[4])?);
+        if a * a + b * b != 1 || c * c + d * d != 1 || a * c + b * d != 0 {
+            return None;
+        }
+        let fx = (a + b) as f64 * 0.5 + m[2] - 0.5;
+        let fy = (c + d) as f64 * 0.5 + m[5] - 0.5;
+        let (off_x, off_y) = (fx.round(), fy.round());
+        if (fx - off_x).abs() > 1e-9 || (fy - off_y).abs() > 1e-9 {
+            return None;
+        }
+        Some(Self { a, b, c, d, off_x: off_x as i64, off_y: off_y as i64 })
+    }
+
+    fn source(&self, x: i32, y: i32) -> (i64, i64) {
+        let (x, y) = (i64::from(x), i64::from(y));
+        (self.a * x + self.b * y + self.off_x, self.c * x + self.d * y + self.off_y)
+    }
+}
+
+/// [`warp`] for an [`OrthoMap`]: copy source tiles in the mapped order. Bounds,
+/// padding and missing pixels match the projective path (transparent outside
+/// the source rect), so callers cannot tell which path ran.
+fn warp_orthogonal(
+    src: &Surface,
+    src_rect: Rect,
+    inv: &Homography,
+    map: OrthoMap,
+    dst: Rect,
+    ctl: &Interrupt,
+) -> Result<Surface, photocraft_raster::AllocationError> {
+    let fmt = src.format();
+    let n = fmt.channels();
+    let out = Surface::new(fmt);
+    let tile_count = dst.tiles().count();
+    let tile_bytes = tile_count.checked_mul(std::mem::size_of::<Rect>()).ok_or(photocraft_raster::AllocationError::SizeOverflow)?;
+    let mut tiles = Vec::new();
+    tiles.try_reserve_exact(tile_count).map_err(|_| photocraft_raster::AllocationError::NotEnoughMemory { bytes: tile_bytes })?;
+    tiles.extend(dst.tiles().map(|tc| tc.rect().intersect(&dst)).filter(|r| !r.is_empty()));
+    let out = std::sync::Mutex::new(out);
+    let work = |t: &Rect| -> Result<(), photocraft_raster::AllocationError> {
+        if ctl.cancelled() {
+            return Ok(());
+        }
+        let (w, h) = (t.width() as usize, t.height() as usize);
+        let len = w.checked_mul(h).and_then(|v| v.checked_mul(n)).ok_or(photocraft_raster::AllocationError::SizeOverflow)?;
+        let bytes = len.checked_mul(std::mem::size_of::<f32>()).ok_or(photocraft_raster::AllocationError::SizeOverflow)?;
+        let mut buf = Vec::new();
+        buf.try_reserve_exact(len).map_err(|_| photocraft_raster::AllocationError::NotEnoughMemory { bytes })?;
+        buf.resize(len, 0.0f32);
+        // The tile's source footprint, one pixel wider so every mapped centre
+        // inside the source has a buffer entry.
+        let corners = [(t.x0, t.y0), (t.x1, t.y0), (t.x1, t.y1), (t.x0, t.y1)].map(|(x, y)| inv.apply(x as f64, y as f64));
+        let x0 = corners.iter().map(|c| c.0).fold(f64::MAX, f64::min).floor().max(i32::MIN as f64) as i32;
+        let y0 = corners.iter().map(|c| c.1).fold(f64::MAX, f64::min).floor().max(i32::MIN as f64) as i32;
+        let x1 = corners.iter().map(|c| c.0).fold(f64::MIN, f64::max).ceil().min(i32::MAX as f64) as i32;
+        let y1 = corners.iter().map(|c| c.1).fold(f64::MIN, f64::max).ceil().min(i32::MAX as f64) as i32;
+        let read = Rect::new(x0.saturating_sub(1), y0.saturating_sub(1), x1.saturating_add(1), y1.saturating_add(1)).intersect(&src_rect);
+        let mut pixels = Vec::new();
+        if !read.is_empty() {
+            src.read_region_into(read, &mut pixels);
+        }
+        let rw = read.width() as usize;
+        for y in t.y0..t.y1 {
+            for x in t.x0..t.x1 {
+                let (sx, sy) = map.source(x, y);
+                if sx >= i64::from(read.x0) && sx < i64::from(read.x1) && sy >= i64::from(read.y0) && sy < i64::from(read.y1) {
+                    let si = (((sy - i64::from(read.y0)) as usize) * rw + (sx - i64::from(read.x0)) as usize) * n;
+                    let di = (((y - t.y0) as usize) * w + (x - t.x0) as usize) * n;
+                    buf[di..di + n].copy_from_slice(&pixels[si..si + n]);
+                }
+            }
+        }
+        out.lock().unwrap_or_else(std::sync::PoisonError::into_inner).try_write_region(*t, &buf)?;
+        Ok(())
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use rayon::prelude::*;
+        tiles.into_par_iter().try_for_each(|tile| work(&tile))?;
+    }
+    #[cfg(target_arch = "wasm32")]
+    for tile in tiles {
+        work(&tile)?;
     }
     if ctl.cancelled() {
         return Ok(Surface::new(fmt));
