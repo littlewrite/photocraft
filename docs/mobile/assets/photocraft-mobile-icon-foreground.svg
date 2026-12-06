@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><g transform="translate(102.4 102.4) scale(0.8)">  <!-- A photographer holding up a phone with its camera lens visible. -->
+  <circle cx="512" cy="238" r="112" fill="#F4F8FA"/>
+  <path d="M250 864c18-204 105-334 262-334s244 130 262 334H250Z" fill="#EAF1F4"/>
+  <path d="M343 510c-48 41-74 94-82 157m420-157c48 41 74 94 82 157" fill="none" stroke="#EAF1F4" stroke-width="76" stroke-linecap="round"/>
+  <circle cx="342" cy="678" r="49" fill="#EAF1F4"/>
+  <circle cx="682" cy="678" r="49" fill="#EAF1F4"/>
+  <rect x="378" y="408" width="268" height="438" rx="64" fill="#53D6C4"/>
+  <rect x="401" y="446" width="222" height="362" rx="43" fill="#162536"/>
+  <circle cx="512" cy="572" r="75" fill="#53D6C4"/>
+  <circle cx="512" cy="572" r="51" fill="#233D52"/>
+  <circle cx="512" cy="572" r="26" fill="#F4F8FA"/>
+  <rect x="480" y="770" width="64" height="8" rx="4" fill="#A8C1CB"/>
+</g></svg>

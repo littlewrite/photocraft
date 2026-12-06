@@ -1,0 +1,1509 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhotoCraft · 移动端与桌面端布局提案</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20v10H4z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+  <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2.9 2.9-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21h-4v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1-2.9-2.9.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3v-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1 2.9-2.9.1.1a1.6 1.6 0 0 0 1.8.3 1.6 1.6 0 0 0 1-1.5V3h4v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1 2.9 2.9-.1.1a1.6 1.6 0 0 0-.3 1.8 1.6 1.6 0 0 0 1.5 1h.1v4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5L8 12l6.5 7"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 8H4v-4"/><path d="M4.5 8a8 8 0 1 1-1 6"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M16 8h4v-4"/><path d="M19.5 8a8 8 0 1 0 1 6"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5V10h5.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/><circle cx="9" cy="6" r="2" fill="currentColor" stroke="none"/><circle cx="14" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="18" r="2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3v14h14M3 7h14v14"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20L15 9"/><path d="M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/><path d="M19 12l.7 1.5L21 14l-1.3.5L19 16l-.7-1.5L17 14l1.3-.5z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+  <symbol id="i-pose" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 6.5v6M12 8.5l-4 2M12 8.5l4 2M12 12.5l-3 6M12 12.5l3 6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a13 13 0 0 1 18 0"/><path d="M6 12.5a8.5 8.5 0 0 1 12 0"/><path d="M9 16a4 4 0 0 1 6 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-usb" viewBox="0 0 24 24"><path d="M12 3v7"/><circle cx="12" cy="3.5" r="1.5"/><path d="M8 10h8v4l-4 6-4-6z"/></symbol>
+  <symbol id="i-flash" viewBox="0 0 24 24"><path d="M13 2L5 13h6l-1 9 8-11h-6z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M9 2.5h6"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5l12 7.5-12 7.5z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></symbol>
+  <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3l5.5 6.5a7 7 0 1 1-11 0z"/></symbol>
+  <symbol id="i-erase" viewBox="0 0 24 24"><path d="M4 16l6.5-8a2 2 0 0 1 3-.2l4.7 4.7a2 2 0 0 1 0 2.8L14 20H8z"/><path d="M9 12l6 6M14 20h6"/></symbol>
+  <symbol id="i-sky" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5 4.2 4.2 0 0 0 7 18z"/></symbol>
+  <symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14.5 10h4M14.5 13h4"/></symbol>
+  <symbol id="i-batch" viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="2"/><path d="M9 20h9a2 2 0 0 0 2-2V9"/></symbol>
+  <symbol id="i-magic" viewBox="0 0 24 24"><path d="M4 19l9-9"/><path d="M14 3l1.2 2.8L18 7l-2.8 1.2L14 11l-1.2-2.8L10 7l2.8-1.2z"/><path d="M19 13l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></symbol>
+</svg>
+
+<main class="page">
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">PhotoCraft · Design proposal v3 · 2026-12-05</p>
+      <h1>手机、Pad、桌面：一套功能，三种摆放</h1>
+      <p class="lead">目标是原生系统质感 + 高密度控制：照片是画面里唯一的彩色，主色只留给一个主要动作。手机用「图库 / 相机 / 项目」三个入口，编辑工具只在底部一排；Pad 和桌面用侧栏 + 画布 + 检查器。AI 不占入口，只出现在它要作用的对象旁边。</p>
+    </div>
+    <div class="head-meta">
+      <b>本次覆盖</b>
+      图库与项目 · 编辑与图层 · 调整 / 选区 / 滤镜 / 裁剪 / 文字<br>
+      人像建议 · 人物蒙版 · 去路人 / 换天空的位置 · 批量套用<br>
+      本机相机 · 联机监看 / 无取景 · 机身处方 · S1 对焦 · 建议与姿势<br>
+      本次拍摄列表 · 批量处理 · 历史列表 · 按住对比<br>
+      桌面功能 → 移动端的完整落点清单
+    </div>
+  </header>
+
+  <section class="principles">
+    <article class="principle"><strong>照片优先</strong><p>界面退到照片后面：中性灰、系统字体、无渐变装饰，缩略图与画布是唯一高饱和内容。</p></article>
+    <article class="principle"><strong>一条顶栏 + 一条工具条</strong><p>手机不再堆三行工具栏；工具只在底部一排，面板向上长但与画布同屏，整张照片始终可见，边调边看。</p></article>
+    <article class="principle"><strong>一次动作，不是入口</strong><p>AI 与建议都是「点一下跑一次」，出现在要作用的照片、选区或图层旁；没有 AI 页，也没有常驻开关。</p></article>
+    <article class="principle"><strong>同一规则，三种尺寸</strong><p>手机是单列 + 底部 dock；Pad 是画布 + 胶片带 + 控制列；桌面是左库 + 中画布 + 右检查器。规则共享，密度递进。</p></article>
+    <article class="principle"><strong>监看让位给照片</strong><p>联机页的主区永远是拍摄成果；实时取景放在面板里，可收起。关掉时整块消失，不占主图或画面的位置。</p></article>
+    <article class="principle"><strong>历史是列表</strong><p>撤销/重做保留；每一步都能在列表里跳转。撤销后没有新操作，后面的步骤仍可前进；做新操作才截断。</p></article>
+  </section>
+
+  <!-- ================= PHONE ================= -->
+  <section class="device-block" id="phone">
+    <div class="device-head">
+      <div>
+        <h2>手机 <span>390 × 844</span></h2>
+        <p>三个入口 + 全屏编辑；本机相机是「拍」，联机是「监看」；无取景也是正式状态。</p>
+      </div>
+      <div class="chips" data-switch="phone">
+        <button class="chip active" data-screen="library">图库</button>
+        <button class="chip" data-screen="projects">项目</button>
+        <button class="chip" data-screen="editor">编辑器</button>
+        <button class="chip" data-screen="adjust">调整</button>
+        <button class="chip" data-screen="selection">选区 · 人物</button>
+        <button class="chip" data-screen="camera-local">相机 · 本机</button>
+        <button class="chip" data-screen="camera-tether">联机 · 监看</button>
+        <button class="chip" data-screen="camera-tether-noevf">联机 · 无取景</button>
+        <button class="chip" data-screen="camera-connect">连接相机</button>
+        <button class="chip" data-screen="batch">本次拍摄 · 批量</button>
+        <button class="chip" data-screen="history">操作历史</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="phone-frame">
+        <div class="phone-screen">
+          <div class="island"></div>
+
+          <!-- Library -->
+          <section class="screen active" data-phone-screen="library">
+            <div class="statusbar"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="nav-bar">
+              <div class="nav-title">图库 <span>128</span></div>
+              <div class="nav-actions">
+                <button class="icon-btn"><svg class="i"><use href="#i-search"/></svg></button>
+                <button class="icon-btn"><svg class="i"><use href="#i-gear"/></svg></button>
+              </div>
+            </div>
+            <div class="scroll">
+              <div class="filter-row"><span class="filter-pill active">全部</span><span class="filter-pill">照片</span><span class="filter-pill">已修</span></div>
+              <button class="import-row">
+                <span class="plus"><svg class="i sm"><use href="#i-plus"/></svg></span>
+                <span><strong>导入照片或项目</strong><small>照片 · PSD · .pcraft · 相册</small></span>
+              </button>
+              <button class="suggest-row">
+                <span class="suggest-ic"><svg class="i sm"><use href="#i-sparkles"/></svg></span>
+                <span class="suggest-text"><strong>2 张照片的背景里有路人</strong><small>人物检测 · 可一键清除</small></span>
+                <span class="suggest-go" data-planned="去路人">处理</span>
+              </button>
+              <div class="section-label">最近 <span>2026年12月</span></div>
+              <div class="photo-grid">
+                <button class="photo-cell wide" data-goto-phone="editor"><img src="photos/street.jpg" alt=""><span class="tag">街拍 · 3 人</span></button>
+                <button class="photo-cell" data-goto-phone="editor"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                <button class="photo-cell" data-goto-phone="editor"><img src="photos/landscape.jpg" alt=""><span class="tag">风光</span></button>
+                <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.25) contrast(1.05)"><span class="tag">项目</span></button>
+                <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:grayscale(.4)"><span class="tag">已修</span></button>
+              </div>
+            </div>
+            <nav class="tabbar">
+              <button class="tab active"><svg class="i"><use href="#i-image"/></svg><span>图库</span></button>
+              <button class="tab" data-goto-phone="camera-local"><svg class="i"><use href="#i-camera"/></svg><span>相机</span></button>
+              <button class="tab" data-goto-phone="projects"><svg class="i"><use href="#i-folder"/></svg><span>项目</span></button>
+            </nav>
+            <div class="home-indicator"></div>
+          </section>
+
+          <!-- Projects -->
+          <section class="screen" data-phone-screen="projects">
+            <div class="statusbar"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="nav-bar"><div class="nav-title">项目 <span>6</span></div><div class="nav-actions"><button class="icon-btn"><svg class="i"><use href="#i-more"/></svg></button></div></div>
+            <div class="scroll">
+              <button class="import-row"><span class="plus"><svg class="i sm"><use href="#i-plus"/></svg></span><span><strong>新建项目</strong><small>空白画布 · 从一张照片开始</small></span></button>
+              <div class="section-label">最近编辑 <span>按时间</span></div>
+              <div class="project-list">
+                <button class="project-card"><span class="cover"><img src="photos/portrait.jpg" alt=""></span><span class="info"><strong>花田</strong><small>1 个图层 · 6000 × 4000</small><small>今天 12:20</small></span><span class="more"><svg class="i sm"><use href="#i-more"/></svg></span></button>
+                <button class="project-card"><span class="cover"><img src="photos/street.jpg" alt=""></span><span class="info"><strong>街拍-1201</strong><small>7 个图层 · 1600 × 1200</small><small>昨天 18:05</small></span><span class="more"><svg class="i sm"><use href="#i-more"/></svg></span></button>
+                <button class="project-card"><span class="cover"><img src="photos/landscape.jpg" alt=""></span><span class="info"><strong>山湖</strong><small>3 个图层 · 6000 × 3376</small><small>11月30日</small></span><span class="more"><svg class="i sm"><use href="#i-more"/></svg></span></button>
+              </div>
+              <div class="project-foot">本机占用 2.4 GB · iCloud 同步关闭</div>
+            </div>
+            <nav class="tabbar">
+              <button class="tab" data-goto-phone="library"><svg class="i"><use href="#i-image"/></svg><span>图库</span></button>
+              <button class="tab" data-goto-phone="camera-local"><svg class="i"><use href="#i-camera"/></svg><span>相机</span></button>
+              <button class="tab active"><svg class="i"><use href="#i-folder"/></svg><span>项目</span></button>
+            </nav>
+            <div class="home-indicator"></div>
+          </section>
+
+          <!-- Editor: no tool open, only the rail. AI is a contextual chip. -->
+          <section class="screen screen-editor" data-phone-screen="editor">
+            <div class="statusbar light"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="editor-top">
+              <button class="icon-btn" data-goto-phone="library"><svg class="i"><use href="#i-back"/></svg></button>
+              <div class="editor-title"><strong>花田</strong><span>6000 × 4000 · 1 个图层</span></div>
+              <button class="icon-btn"><svg class="i"><use href="#i-undo"/></svg></button>
+              <button class="icon-btn"><svg class="i"><use href="#i-redo"/></svg></button>
+              <button class="icon-btn" data-goto-phone="history" aria-label="操作历史"><svg class="i"><use href="#i-history"/></svg></button>
+              <button class="text-btn primary">完成</button>
+            </div>
+            <div class="editor-stage">
+              <img class="edited" src="photos/portrait.jpg" alt="花田人像">
+              <span class="canvas-badge">已编辑</span>
+              <button class="ai-chip"><svg class="i sm"><use href="#i-sparkles"/></svg>检测到人像 · 精修<svg class="i sm close"><use href="#i-close"/></svg></button>
+              <button class="compare-btn" data-compare><svg class="i sm"><use href="#i-eye"/></svg>按住看原图</button>
+              <span class="canvas-zoom">75%</span>
+            </div>
+            <div class="editor-dock">
+              <div class="tool-rail">
+                <button class="tool" data-goto-phone="adjust"><svg class="i"><use href="#i-sliders"/></svg><span>调整</span></button>
+                <button class="tool"><svg class="i"><use href="#i-filter"/></svg><span>滤镜</span></button>
+                <button class="tool"><svg class="i"><use href="#i-crop"/></svg><span>裁剪</span></button>
+                <button class="tool"><svg class="i"><use href="#i-text"/></svg><span>文字</span></button>
+                <button class="tool" data-goto-phone="selection"><svg class="i"><use href="#i-person"/></svg><span>选区</span></button>
+                <button class="tool"><svg class="i"><use href="#i-erase"/></svg><span>修复</span></button>
+                <button class="tool"><svg class="i"><use href="#i-wand"/></svg><span>画笔</span></button>
+                <button class="tool"><svg class="i"><use href="#i-layers"/></svg><span>图层</span></button>
+              </div>
+            </div>
+            <div class="home-indicator light"></div>
+          </section>
+
+          <!-- Adjust: compact in-flow dock, canvas refits above it. -->
+          <section class="screen screen-editor" data-phone-screen="adjust">
+            <div class="statusbar light"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="editor-top">
+              <button class="icon-btn" data-goto-phone="editor"><svg class="i"><use href="#i-back"/></svg></button>
+              <div class="editor-title"><strong>花田</strong><span>调整 · 实时预览</span></div>
+              <button class="icon-btn"><svg class="i"><use href="#i-undo"/></svg></button>
+              <button class="icon-btn"><svg class="i"><use href="#i-redo"/></svg></button>
+              <button class="icon-btn" data-goto-phone="history" aria-label="操作历史"><svg class="i"><use href="#i-history"/></svg></button>
+              <button class="text-btn primary">完成</button>
+            </div>
+            <div class="editor-stage">
+              <img class="edited" src="photos/portrait.jpg" alt="花田人像">
+              <button class="compare-btn" data-compare><svg class="i sm"><use href="#i-eye"/></svg>按住看原图</button>
+              <span class="canvas-zoom">75%</span>
+            </div>
+            <div class="editor-dock open">
+              <div class="dock-panel">
+                <div class="dock-head"><strong>调整</strong><button class="dock-close" data-goto-phone="editor">收起</button></div>
+                <div class="param-chips">
+                  <button class="on">曝光</button><button>对比度</button><button>高光</button><button>阴影</button><button>饱和</button><button>色温</button>
+                </div>
+                <div class="param-slider"><label>曝光</label><input type="range" min="-2" max="2" step="0.1" value="0.3"><b>+0.3</b></div>
+                <div class="dock-suggest"><span><svg class="i sm"><use href="#i-sparkles"/></svg>检测到 1 张脸 · 人像精修</span><em>近期</em><button class="run-mini" data-recipe-once="人像精修">运行</button></div>
+              </div>
+              <div class="tool-rail">
+                <button class="tool active"><svg class="i"><use href="#i-sliders"/></svg><span>调整</span></button>
+                <button class="tool"><svg class="i"><use href="#i-filter"/></svg><span>滤镜</span></button>
+                <button class="tool"><svg class="i"><use href="#i-crop"/></svg><span>裁剪</span></button>
+                <button class="tool"><svg class="i"><use href="#i-text"/></svg><span>文字</span></button>
+                <button class="tool" data-goto-phone="selection"><svg class="i"><use href="#i-person"/></svg><span>选区</span></button>
+                <button class="tool"><svg class="i"><use href="#i-erase"/></svg><span>修复</span></button>
+                <button class="tool"><svg class="i"><use href="#i-wand"/></svg><span>画笔</span></button>
+                <button class="tool"><svg class="i"><use href="#i-layers"/></svg><span>图层</span></button>
+              </div>
+            </div>
+            <div class="home-indicator light"></div>
+          </section>
+
+          <!-- Selection: AI lives inside the selection tool, not in a tab. -->
+          <section class="screen screen-editor" data-phone-screen="selection">
+            <div class="statusbar light"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="editor-top">
+              <button class="icon-btn" data-goto-phone="editor"><svg class="i"><use href="#i-back"/></svg></button>
+              <div class="editor-title"><strong>花田</strong><span>选区</span></div>
+              <button class="icon-btn"><svg class="i"><use href="#i-undo"/></svg></button>
+              <button class="icon-btn"><svg class="i"><use href="#i-redo"/></svg></button>
+              <button class="text-btn primary">完成</button>
+            </div>
+            <div class="editor-stage">
+              <img src="photos/portrait.jpg" alt="花田人像">
+              <svg class="person-mask" viewBox="0 0 120 220" preserveAspectRatio="none" aria-label="人物蒙版预览">
+                <path d="M60 12 C74 12 84 24 84 40 C84 56 74 68 60 68 C46 68 36 56 36 40 C36 24 46 12 60 12 Z"/>
+                <path d="M22 98 C30 80 44 74 60 74 C76 74 90 80 98 98 L106 220 L14 220 Z"/>
+              </svg>
+              <span class="canvas-badge">人物蒙版 · 1 人</span>
+              <span class="canvas-zoom">75%</span>
+            </div>
+            <div class="editor-dock open">
+              <div class="dock-panel">
+                <div class="dock-head"><strong>选区</strong><button class="dock-close" data-goto-phone="editor">收起</button></div>
+                <div class="param-chips"><button>矩形</button><button>套索</button><button class="on">人物</button><button>天空</button></div>
+                <div class="select-status"><svg class="i sm"><use href="#i-person"/></svg><span>人物 · 1 人 · 98%</span><span class="muted">自动更新</span></div>
+                <div class="select-actions"><button class="mini-btn neutral">设为选区</button><button class="mini-btn">生成蒙版</button></div>
+                <div class="dock-hint">选区写入文档，可撤销；生成的蒙版挂到当前图层。</div>
+              </div>
+              <div class="tool-rail">
+                <button class="tool"><svg class="i"><use href="#i-sliders"/></svg><span>调整</span></button>
+                <button class="tool"><svg class="i"><use href="#i-filter"/></svg><span>滤镜</span></button>
+                <button class="tool"><svg class="i"><use href="#i-crop"/></svg><span>裁剪</span></button>
+                <button class="tool"><svg class="i"><use href="#i-text"/></svg><span>文字</span></button>
+                <button class="tool active"><svg class="i"><use href="#i-person"/></svg><span>选区</span></button>
+                <button class="tool"><svg class="i"><use href="#i-erase"/></svg><span>修复</span></button>
+                <button class="tool"><svg class="i"><use href="#i-wand"/></svg><span>画笔</span></button>
+                <button class="tool"><svg class="i"><use href="#i-layers"/></svg><span>图层</span></button>
+              </div>
+            </div>
+            <div class="home-indicator light"></div>
+          </section>
+
+          <!-- Camera local (simple capture) -->
+          <section class="screen screen-camera" data-phone-screen="camera-local">
+            <div class="cam-media"><img src="photos/portrait.jpg" alt="取景"></div>
+            <div class="grid-lines"></div>
+            <div class="statusbar light"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="cam-top">
+              <button class="icon-btn" data-goto-phone="library"><svg class="i"><use href="#i-close"/></svg></button>
+              <div class="segmented dark small"><button class="active">本机</button><button data-goto-phone="camera-tether">联机</button></div>
+              <button class="icon-btn"><svg class="i"><use href="#i-gear"/></svg></button>
+            </div>
+            <div class="af-box"></div>
+            <button class="pose-toggle"><svg class="i sm"><use href="#i-pose"/></svg>姿势参考 · 开</button>
+            <div class="advice-card">
+              <span class="dot"><svg class="i sm"><use href="#i-sun"/></svg></span>
+              <p><b>拍摄建议</b>主体偏暗，+0.7 EV 更接近环境光</p>
+              <button>应用</button>
+            </div>
+            <div class="cam-bottom">
+              <div class="mode-row"><b>照片</b><span>视频</span><span>人像</span></div>
+              <div class="shutter-row">
+                <span class="cam-side"><img src="photos/landscape.jpg" alt="最近"></span>
+                <button class="shutter"><i></i></button>
+                <span class="cam-side"><svg class="i"><use href="#i-flash"/></svg></span>
+              </div>
+            </div>
+            <div class="home-indicator light"></div>
+          </section>
+
+          <!-- Camera tether: the capture is the main subject; live view is a collapsible panel block. -->
+          <section class="screen tether-screen" data-phone-screen="camera-tether">
+            <div class="statusbar light"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="cam-top">
+              <button class="icon-btn" data-goto-phone="library"><svg class="i"><use href="#i-close"/></svg></button>
+              <div class="segmented dark small"><button data-goto-phone="camera-local">本机</button><button class="active">联机</button></div>
+              <button class="icon-btn"><svg class="i"><use href="#i-gear"/></svg></button>
+            </div>
+            <div class="tether-body review">
+              <div class="tether-head"><span class="live-dot"></span><strong>ZV-E10</strong><span>Wi-Fi · 已连 12 分钟</span><span class="tether-state">电池 86% · 128 GB</span></div>
+              <div class="review-main">
+                <img src="photos/portrait.jpg" alt="最近拍摄">
+                <span class="review-badge">最近拍摄 · 12:20</span>
+                <span class="review-name">DSC02888.JPG · 6000 × 3376</span>
+                <button class="review-edit" data-goto-phone="editor">编辑</button>
+              </div>
+              <div class="review-strip">
+                <span class="strip-label">已拍 12</span>
+                <button class="strip-thumb active"><img src="photos/portrait.jpg" alt=""></button>
+                <button class="strip-thumb"><img src="photos/street.jpg" alt=""></button>
+                <button class="strip-thumb"><img src="photos/landscape.jpg" alt=""></button>
+                <button class="strip-thumb"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.25)"></button>
+                <button class="strip-select" data-goto-phone="batch">选择</button>
+              </div>
+              <div class="panel-monitor" data-panel-monitor>
+                <div class="pm-head"><span class="live-dot"></span><strong>实时取景</strong><span>面板内 · 8 fps</span><button class="switch on" data-monitor-toggle aria-label="实时取景"><i></i></button></div>
+                <div class="pm-view">
+                  <img src="photos/portrait.jpg" alt="实时取景">
+                  <div class="grid-lines"></div>
+                  <div class="af-box"></div>
+                  <div class="hist"><i style="height:16%"></i><i style="height:34%"></i><i style="height:58%"></i><i style="height:82%"></i><i style="height:94%"></i><i style="height:62%"></i><i style="height:38%"></i><i style="height:20%"></i></div>
+                  <span class="scope-chip top">斑马纹 95%</span>
+                  <span class="scope-chip bottom">1024 × 576</span>
+                </div>
+              </div>
+              <div class="monitor-off-row" data-monitor-off hidden>
+                <svg class="i sm"><use href="#i-camera"/></svg>
+                <span>实时取景已关闭 · 不占空间</span>
+                <button data-monitor-toggle>打开</button>
+              </div>
+              <div class="param-grid">
+                <button class="param"><small>快门</small><b>1/125</b></button>
+                <button class="param"><small>光圈</small><b>f/2.8</b></button>
+                <button class="param key"><small>ISO</small><b>400</b></button>
+                <button class="param"><small>曝光补偿</small><b>+0.0</b></button>
+                <button class="param"><small>白平衡</small><b>日光</b></button>
+                <button class="param"><small>对焦</small><b>AF-S</b></button>
+                <button class="param"><small>驱动</small><b>单张</b></button>
+                <button class="param"><small>格式</small><b>RAW+JPEG</b></button>
+              </div>
+              <div class="advice-card compact">
+                <span class="dot"><svg class="i sm"><use href="#i-sun"/></svg></span>
+                <p><b>拍摄建议</b>环境偏亮，−0.3 EV 保住高光</p>
+                <button>应用</button>
+              </div>
+              <div class="tether-actions">
+                <button class="s1-btn"><svg class="i sm"><use href="#i-focus"/></svg>S1 对焦</button>
+                <button class="shutter"><i></i></button>
+                <button class="tether-side"><svg class="i"><use href="#i-timer"/></svg></button>
+              </div>
+            </div>
+            <div class="home-indicator light"></div>
+          </section>
+
+          <!-- Camera tether without live view: no placeholder, the capture stays in the main area. -->
+          <section class="screen tether-screen" data-phone-screen="camera-tether-noevf">
+            <div class="statusbar light"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="cam-top">
+              <button class="icon-btn" data-goto-phone="library"><svg class="i"><use href="#i-close"/></svg></button>
+              <div class="segmented dark small"><button data-goto-phone="camera-local">本机</button><button class="active">联机</button></div>
+              <button class="icon-btn"><svg class="i"><use href="#i-gear"/></svg></button>
+            </div>
+            <div class="tether-body review">
+              <div class="tether-head"><span class="live-dot off"></span><strong>ZV-E10</strong><span>Wi-Fi · 已连 4 分钟</span><span class="tether-state">电池 86% · 128 GB</span></div>
+              <div class="review-main">
+                <img src="photos/portrait.jpg" alt="最近拍摄">
+                <span class="review-badge">最近拍摄 · 12:20</span>
+                <span class="review-name">DSC02888.JPG · 6000 × 3376</span>
+                <button class="review-edit" data-goto-phone="editor">编辑</button>
+              </div>
+              <div class="review-strip">
+                <span class="strip-label">已拍 12</span>
+                <button class="strip-thumb active"><img src="photos/portrait.jpg" alt=""></button>
+                <button class="strip-thumb"><img src="photos/street.jpg" alt=""></button>
+                <button class="strip-thumb"><img src="photos/landscape.jpg" alt=""></button>
+                <button class="strip-thumb"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.25)"></button>
+                <button class="strip-select" data-goto-phone="batch">选择</button>
+              </div>
+              <div class="no-monitor-row">
+                <svg class="i sm"><use href="#i-camera"/></svg>
+                <span>取景流不可用 · 参数与快门仍可用</span>
+              </div>
+              <div class="param-grid">
+                <button class="param"><small>快门</small><b>1/125</b></button>
+                <button class="param"><small>光圈</small><b>f/2.8</b></button>
+                <button class="param key"><small>ISO</small><b>400</b></button>
+                <button class="param"><small>曝光补偿</small><b>+0.0</b></button>
+                <button class="param"><small>白平衡</small><b>日光</b></button>
+                <button class="param"><small>对焦</small><b>AF-S</b></button>
+                <button class="param"><small>驱动</small><b>单张</b></button>
+                <button class="param"><small>格式</small><b>RAW+JPEG</b></button>
+              </div>
+              <div class="tether-scopes"><span>监看不可用</span><span>峰值对焦 —</span><span>斑马纹 —</span><span>建议 仍可用</span></div>
+              <div class="advice-card compact">
+                <span class="dot"><svg class="i sm"><use href="#i-sun"/></svg></span>
+                <p><b>拍摄建议</b>基于机身测光：环境偏亮，−0.3 EV</p>
+                <button>应用</button>
+              </div>
+              <div class="tether-actions">
+                <button class="s1-btn"><svg class="i sm"><use href="#i-focus"/></svg>S1 对焦</button>
+                <button class="shutter"><i></i></button>
+                <button class="tether-side"><svg class="i"><use href="#i-timer"/></svg></button>
+              </div>
+            </div>
+            <div class="home-indicator light"></div>
+          </section>
+
+          <!-- Batch: a list of this session's captures, multi-select, batch actions. -->
+          <section class="screen" data-phone-screen="batch">
+            <div class="statusbar light"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="nav-bar">
+              <button class="icon-btn" data-goto-phone="camera-tether"><svg class="i"><use href="#i-back"/></svg></button>
+              <div class="nav-title">本次拍摄 <span>12 张</span></div>
+              <div class="nav-actions"><button class="text-btn light" data-goto-phone="camera-tether">取消</button></div>
+            </div>
+            <div class="batch-summary"><span>已选 6 张 · 27.6 MB</span><button>全选</button></div>
+            <div class="batch-list">
+              <button class="batch-row selected"><span class="batch-check"></span><span class="batch-thumb"><img src="photos/portrait.jpg" alt=""></span><span class="batch-info"><strong>DSC02888.JPG</strong><small>12:20 · 6000 × 3376</small></span><span class="batch-meta">4.7 MB</span></button>
+              <button class="batch-row selected"><span class="batch-check"></span><span class="batch-thumb"><img src="photos/street.jpg" alt=""></span><span class="batch-info"><strong>DSC02887.JPG</strong><small>12:19 · 6000 × 3376</small></span><span class="batch-meta">4.6 MB</span></button>
+              <button class="batch-row selected"><span class="batch-check"></span><span class="batch-thumb"><img src="photos/landscape.jpg" alt=""></span><span class="batch-info"><strong>DSC02886.JPG</strong><small>12:18 · 6000 × 3376</small></span><span class="batch-meta">4.5 MB</span></button>
+              <button class="batch-row selected"><span class="batch-check"></span><span class="batch-thumb"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.2)"></span><span class="batch-info"><strong>DSC02885.JPG</strong><small>12:17 · 6000 × 3376</small></span><span class="batch-meta">4.7 MB</span></button>
+              <button class="batch-row selected"><span class="batch-check"></span><span class="batch-thumb"><img src="photos/street.jpg" alt="" style="filter:grayscale(.3)"></span><span class="batch-info"><strong>DSC02884.JPG</strong><small>12:16 · 6000 × 3376</small></span><span class="batch-meta">4.6 MB</span></button>
+              <button class="batch-row selected"><span class="batch-check"></span><span class="batch-thumb"><img src="photos/landscape.jpg" alt="" style="filter:contrast(1.05)"></span><span class="batch-info"><strong>DSC02883.JPG</strong><small>12:15 · 6000 × 3376</small></span><span class="batch-meta">4.5 MB</span></button>
+              <button class="batch-row"><span class="batch-check"></span><span class="batch-thumb"><img src="photos/portrait.jpg" alt=""></span><span class="batch-info"><strong>DSC02882.JPG</strong><small>12:14 · 6000 × 3376</small></span><span class="batch-meta">4.7 MB</span></button>
+              <button class="batch-row"><span class="batch-check"></span><span class="batch-thumb"><img src="photos/street.jpg" alt=""></span><span class="batch-info"><strong>DSC02881.JPG</strong><small>12:13 · 6000 × 3376</small></span><span class="batch-meta">4.6 MB</span></button>
+            </div>
+            <div class="batch-bar">
+              <span class="batch-count">已选 6 张</span>
+              <button class="batch-btn primary" data-batch-action="批量调整">批量调整</button>
+              <button class="batch-btn" data-batch-action="批量导出">批量导出</button>
+              <button class="batch-more"><svg class="i sm"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="home-indicator"></div>
+          </section>
+
+          <!-- History: an operation list with past and redoable future steps. -->
+          <section class="screen" data-phone-screen="history">
+            <div class="statusbar light"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="nav-bar">
+              <button class="icon-btn" data-goto-phone="editor"><svg class="i"><use href="#i-back"/></svg></button>
+              <div class="nav-title">历史 <span>6 / 9</span></div>
+              <div class="nav-actions"><button class="icon-btn"><svg class="i"><use href="#i-undo"/></svg></button><button class="icon-btn"><svg class="i"><use href="#i-redo"/></svg></button></div>
+            </div>
+            <div class="hist-banner"><svg class="i sm"><use href="#i-history"/></svg><span>撤销后没有新操作，仍可前进；做新操作会截断后面的步骤。</span></div>
+            <div class="hist-list">
+              <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:10</span><span class="hist-body"><strong>打开项目</strong><small>花田.pcraft</small></span></button>
+              <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:11</span><span class="hist-body"><strong>裁剪 4:5</strong><small>画布 4800 × 6000</small></span></button>
+              <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:12</span><span class="hist-body"><strong>调整 · 曝光 +0.3</strong><small>调整图层</small></span></button>
+              <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:13</span><span class="hist-body"><strong>调整 · 高光 −20</strong><small>调整图层</small></span></button>
+              <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:15</span><span class="hist-body"><strong>人像蒙版 · 自动</strong><small>人物 1 人</small></span></button>
+              <button class="hist-item current"><span class="hist-dot"></span><span class="hist-time">12:18</span><span class="hist-body"><strong>人像精修 · 运行</strong><small>肤色 / 磨皮 / 眼睛</small></span><span class="hist-flag">当前</span></button>
+              <button class="hist-item future"><span class="hist-dot"></span><span class="hist-time">12:19</span><span class="hist-body"><strong>调整 · 色温 +200</strong><small>可前进</small></span><span class="hist-flag">前进</span></button>
+              <button class="hist-item future"><span class="hist-dot"></span><span class="hist-time">12:19</span><span class="hist-body"><strong>滤镜 · 清透</strong><small>可前进</small></span><span class="hist-flag">前进</span></button>
+              <button class="hist-item future"><span class="hist-dot"></span><span class="hist-time">12:20</span><span class="hist-body"><strong>导出预览</strong><small>可前进</small></span><span class="hist-flag">前进</span></button>
+            </div>
+            <div class="hist-foot">点击任意步骤跳转；撤销/重做按钮仍保留在顶栏。</div>
+            <div class="home-indicator"></div>
+          </section>
+
+          <!-- Camera connect -->
+          <section class="screen screen-camera" data-phone-screen="camera-connect">
+            <div class="cam-media"><img src="photos/portrait.jpg" alt="取景" style="filter:brightness(.55) blur(2px)"></div>
+            <div class="statusbar light"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+            <div class="cam-top">
+              <button class="icon-btn" data-goto-phone="library"><svg class="i"><use href="#i-close"/></svg></button>
+              <div class="segmented dark small"><button data-goto-phone="camera-local">本机</button><button class="active">联机</button></div>
+              <button class="icon-btn"><svg class="i"><use href="#i-gear"/></svg></button>
+            </div>
+            <div class="connect-card">
+              <h3>连接相机</h3>
+              <p>相机会在扫描到后出现在这里；同一台机身同时只接受一个客户端。</p>
+              <div class="connect-row">
+                <span class="ic"><svg class="i sm"><use href="#i-wifi"/></svg></span>
+                <span><strong>Sony ZV-E10</strong><small>192.168.31.32 · Wi-Fi PC Remote</small></span>
+                <button class="go" data-goto-phone="camera-tether">连接</button>
+              </div>
+              <div class="connect-row">
+                <span class="ic"><svg class="i sm"><use href="#i-usb"/></svg></span>
+                <span><strong>USB-C 连接</strong><small>iPhone 需先授权控制</small></span>
+                <button class="go ghost">连接</button>
+              </div>
+              <div class="connect-manual">手动输入地址…</div>
+            </div>
+            <div class="home-indicator light"></div>
+          </section>
+
+        </div>
+      </div>
+
+      <aside class="notes">
+        <h3>手机的关键规则</h3>
+        <ul>
+          <li>三个入口：图库、相机、项目。AI 不占入口，只出现在它要用的地方：图库的「背景有路人」、调整里的「人像精修」、选区里的「人物」。</li>
+          <li>工具条只有一排图标；调整只加约 130pt 的面板，画布同步缩排，整张图仍然完整可见。画布左下「按住看原图」做前后对比。</li>
+          <li>联机页的主区是最近一张拍摄成果（可进编辑）；实时取景是面板里的可收起块，关掉不留空位；无取景时只显示一条状态，不画黑框。</li>
+          <li>本次拍摄是一条列表：缩略图 + 文件名 + 时间 + 大小，多选后底部出现通用批量操作；先支持白平衡、尺寸、色调、曝光补偿等参数，也可继续加入人物识别、液化、修复等局部操作。入口在联机页的「已拍 12 · 选择」。</li>
+          <li>历史是列表页：当前步骤高亮，后面的步骤标「前进」，点任意一步跳转；顶栏的撤销 / 重做保留。</li>
+        </ul>
+        <p class="fine">注：AI 能力按现有状态标注：人物检测 / 蒙版可用；磨皮、去路人、换天空需要新的肤色、修复与天空模型，原型只展示位置与交互，不声称已实现。</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= PAD ================= -->
+  <section class="device-block" id="pad">
+    <div class="device-head">
+      <div>
+        <h2>Pad <span>1024 × 768</span></h2>
+        <p>不是放大版手机：左侧窄栏切换场景，右侧 dock 放当前工具，画布保持最大。</p>
+      </div>
+      <div class="chips" data-switch="pad">
+        <button class="chip active" data-screen="editor">编辑器</button>
+        <button class="chip" data-screen="history">操作历史</button>
+        <button class="chip" data-screen="camera">联机 · 监看</button>
+        <button class="chip" data-screen="camera-noevf">联机 · 无取景</button>
+        <button class="chip" data-screen="library">图库 · 项目</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="pad-scale">
+        <div class="pad-frame">
+          <div class="pad-screen">
+            <!-- Pad editor -->
+            <section class="screen active" data-pad-screen="editor">
+              <div class="statusbar"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+              <div class="pad-top">
+                <button class="icon-btn"><svg class="i"><use href="#i-back"/></svg></button>
+                <div class="title">花田 <span>6000 × 4000 · 3 个图层 · 已保存</span></div>
+                <div class="spacer"></div>
+                <button class="icon-btn" data-goto-pad="history" aria-label="操作历史"><svg class="i"><use href="#i-history"/></svg></button>
+                <button class="icon-btn"><svg class="i"><use href="#i-eye"/></svg></button>
+                <button class="icon-btn"><svg class="i"><use href="#i-share"/></svg></button>
+                <button class="text-btn primary" style="background:var(--accent);color:#fff;font-size:12px;padding:6px 12px">导出</button>
+              </div>
+              <div class="pad-body">
+                <nav class="rail">
+                  <button data-goto-pad="library"><svg class="i"><use href="#i-image"/></svg><span>图库</span></button>
+                  <button data-goto-pad="camera"><svg class="i"><use href="#i-camera"/></svg><span>相机</span></button>
+                  <button class="active"><svg class="i"><use href="#i-sliders"/></svg><span>编辑</span></button>
+                  <button><svg class="i"><use href="#i-gear"/></svg><span>设置</span></button>
+                </nav>
+                <div class="pad-canvas-wrap">
+                  <div class="pad-canvas">
+                    <img class="edited" src="photos/portrait.jpg" alt="花田人像">
+                    <span class="canvas-badge">花田 · 已编辑</span>
+                    <button class="compare-btn" data-compare><svg class="i sm"><use href="#i-eye"/></svg>按住对比</button>
+                    <span class="canvas-zoom">100%</span>
+                    <div class="pad-nav" aria-hidden="true"><div class="hist-panel"><i style="height:8%"></i><i style="height:14%"></i><i style="height:22%"></i><i style="height:30%"></i><i style="height:42%"></i><i style="height:55%"></i><i style="height:68%"></i><i style="height:80%"></i><i style="height:88%"></i><i style="height:94%"></i><i style="height:90%"></i><i style="height:82%"></i><i style="height:70%"></i><i style="height:58%"></i><i style="height:48%"></i><i style="height:40%"></i><i style="height:34%"></i><i style="height:28%"></i><i style="height:22%"></i><i style="height:16%"></i><i style="height:12%"></i><i style="height:9%"></i><i style="height:7%"></i><i style="height:5%"></i></div></div>
+                  </div>
+                  <div class="pad-filmstrip">
+                    <button class="film active"><img src="photos/portrait.jpg" alt=""></button>
+                    <button class="film"><img src="photos/street.jpg" alt=""></button>
+                    <button class="film"><img src="photos/landscape.jpg" alt=""></button>
+                    <button class="film"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.2)"></button>
+                    <button class="film"><img src="photos/street.jpg" alt="" style="filter:grayscale(.6)"></button>
+                    <span class="film-count">花田 · 5 张</span>
+                  </div>
+                </div>
+                <aside class="pad-dock">
+                  <div class="dock-head"><strong>调整</strong><span class="dock-sub">实时预览</span><button class="icon-btn"><svg class="i sm"><use href="#i-close"/></svg></button></div>
+                  <div class="dock-tabs"><button class="active">光效</button><button>颜色</button><button>细节</button><button>人像</button></div>
+                  <div class="dock-body">
+                    <div class="hist-panel wide"><i style="height:8%"></i><i style="height:14%"></i><i style="height:22%"></i><i style="height:30%"></i><i style="height:42%"></i><i style="height:55%"></i><i style="height:68%"></i><i style="height:80%"></i><i style="height:88%"></i><i style="height:94%"></i><i style="height:90%"></i><i style="height:82%"></i><i style="height:70%"></i><i style="height:58%"></i><i style="height:48%"></i><i style="height:40%"></i><i style="height:34%"></i><i style="height:28%"></i><i style="height:22%"></i><i style="height:16%"></i><i style="height:12%"></i><i style="height:9%"></i><i style="height:7%"></i><i style="height:5%"></i></div>
+                    <div class="param-2col">
+                      <div class="slider-row"><header><span>曝光</span><b>+0.3</b></header><input type="range" min="-2" max="2" step="0.1" value="0.3"></div>
+                      <div class="slider-row"><header><span>对比度</span><b>0</b></header><input type="range" min="-100" max="100" value="0"></div>
+                      <div class="slider-row"><header><span>高光</span><b>−20</b></header><input type="range" min="-100" max="100" value="-20"></div>
+                      <div class="slider-row"><header><span>阴影</span><b>+15</b></header><input type="range" min="-100" max="100" value="15"></div>
+                      <div class="slider-row"><header><span>饱和度</span><b>+5</b></header><input type="range" min="-100" max="100" value="5"></div>
+                      <div class="slider-row"><header><span>色温</span><b>+200</b></header><input type="range" min="-100" max="100" value="10"></div>
+                      <div class="slider-row"><header><span>清晰度</span><b>+8</b></header><input type="range" min="0" max="100" value="8"></div>
+                      <div class="slider-row"><header><span>降噪</span><b>12</b></header><input type="range" min="0" max="100" value="12"></div>
+                    </div>
+                    <div class="dock-suggest"><span><svg class="i sm"><use href="#i-sparkles"/></svg>检测到 1 张脸 · 人像精修</span><em>近期</em><button class="run-mini" data-recipe-once="人像精修">运行</button></div>
+                    <div class="section-mini">预设 <span>人像</span></div>
+                    <div class="preset-row">
+                      <button class="preset"><img src="photos/portrait.jpg" alt=""><small>原片</small></button>
+                      <button class="preset active"><img src="photos/portrait.jpg" alt="" style="filter:brightness(1.06) saturate(1.05)"><small>清透</small></button>
+                      <button class="preset"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.3) saturate(1.1)"><small>暖调</small></button>
+                      <button class="preset"><img src="photos/portrait.jpg" alt="" style="filter:grayscale(1) contrast(1.08)"><small>黑白</small></button>
+                    </div>
+                    <div class="section-mini">图层 <span>3 个 · 1 个蒙版</span><button class="mini-btn neutral">+</button></div>
+                    <div class="layer-lite">
+                      <div class="row"><span class="lt"><img src="photos/portrait.jpg" alt=""></span><span class="name">人像</span><span class="badge-mini">蒙版</span><svg class="i sm"><use href="#i-eye"/></svg></div>
+                      <div class="row"><span class="lt"><img src="photos/portrait.jpg" alt="" style="filter:brightness(1.1)"></span><span class="name">曲线</span><span class="badge-mini">调整</span><svg class="i sm"><use href="#i-eye"/></svg></div>
+                      <div class="row"><span class="lt"><img src="photos/portrait.jpg" alt="" style="filter:saturate(.2)"></span><span class="name">背景</span><span class="badge-mini">原图</span><svg class="i sm"><use href="#i-eye"/></svg></div>
+                    </div>
+                  </div>
+                  <div class="dock-foot"><span>写入调整图层</span><span>撤销 ⌘Z · 1.2 秒前</span></div>
+                </aside>
+              </div>
+            </section>
+
+            <!-- Pad tether: the capture is the main subject; live view can live in the panel. -->
+            <section class="screen" data-pad-screen="camera">
+              <div class="statusbar"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+              <div class="pad-top">
+                <button class="icon-btn"><svg class="i"><use href="#i-back"/></svg></button>
+                <div class="title">联机拍摄 <span>ZV-E10 · Wi-Fi · 已连接 12 分钟</span></div>
+                <div class="spacer"></div>
+                <button class="icon-btn" data-goto-pad="history" aria-label="操作历史"><svg class="i"><use href="#i-history"/></svg></button>
+                <div class="segmented small"><button>本机</button><button class="active">联机</button></div>
+                <button class="text-btn" style="color:var(--label);background:var(--surface-3);font-size:12px;padding:6px 12px">断开</button>
+              </div>
+              <div class="pad-tether">
+                <div class="pad-review">
+                  <div class="pad-review-main">
+                    <img src="photos/portrait.jpg" alt="最近拍摄">
+                    <span class="review-badge">最近拍摄 · 12:20</span>
+                    <span class="review-name">DSC02888.JPG · 6000 × 3376</span>
+                    <button class="review-edit" data-goto-pad="editor">编辑</button>
+                  </div>
+                                  <div class="pad-batchbar">
+                  <span>本次拍摄 12 张</span>
+                  <span class="sel">已选 2 张</span>
+                  <button class="pad-batch-btn primary" data-batch-action="批量调整">批量调整</button>
+                  <button class="pad-batch-btn" data-batch-action="批量导出">批量导出</button>
+                  <button class="pad-batch-btn" data-batch-action="套用配方">套用配方</button>
+                </div>
+                                  <div class="pad-strip">
+                  <button class="thumb sel"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="thumb"><img src="photos/street.jpg" alt=""></button>
+                  <button class="thumb sel"><img src="photos/landscape.jpg" alt=""></button>
+                  <button class="thumb"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.25)"></button>
+                  <button class="thumb"><img src="photos/street.jpg" alt="" style="filter:grayscale(.3)"></button>
+                  <button class="thumb"><img src="photos/landscape.jpg" alt="" style="filter:contrast(1.05)"></button>
+                  <button class="thumb"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="thumb"><img src="photos/street.jpg" alt=""></button>
+                </div>
+                </div>
+                <aside class="pt-panel">
+                  <div class="pt-head"><span class="live-dot"></span><strong>ZV-E10</strong><span>Wi-Fi</span><span class="right">电池 86% · 128 GB</span></div>
+                  <div class="pt-block" data-panel-monitor>
+                    <div class="pm-head"><span class="live-dot"></span><strong>实时取景</strong><span>面板内 · 8 fps</span><button class="switch on" data-monitor-toggle aria-label="实时取景"><i></i></button></div>
+                    <div class="pm-view">
+                      <img src="photos/portrait.jpg" alt="实时取景">
+                      <div class="grid-lines"></div>
+                      <div class="af-box"></div>
+                      <div class="hist"><i style="height:16%"></i><i style="height:34%"></i><i style="height:58%"></i><i style="height:82%"></i><i style="height:94%"></i><i style="height:62%"></i><i style="height:38%"></i><i style="height:20%"></i></div>
+                      <span class="scope-chip top">斑马纹 95%</span>
+                      <span class="scope-chip bottom">1024 × 576</span>
+                    </div>
+                  </div>
+                  <div class="monitor-off-row" data-monitor-off hidden><svg class="i sm"><use href="#i-camera"/></svg><span>实时取景已关闭 · 不占空间</span><button data-monitor-toggle>打开</button></div>
+                                    <div class="pt-block">
+                    <div class="control-label">曝光 <span class="muted">点数值直接改</span></div>
+                    <div class="pt-param-grid">
+                      <button class="pt-param"><small>快门</small><b>1/125</b></button>
+                      <button class="pt-param"><small>光圈</small><b>f/2.8</b></button>
+                      <button class="pt-param key"><small>ISO</small><b>400</b></button>
+                      <button class="pt-param"><small>曝光补偿</small><b>+0.0</b></button>
+                    </div>
+                  </div>
+                  <div class="pt-block">
+                    <div class="control-label">机身</div>
+                    <div class="pt-param-grid">
+                      <button class="pt-param"><small>白平衡</small><b>日光</b></button>
+                      <button class="pt-param"><small>对焦</small><b>AF-S</b></button>
+                      <button class="pt-param"><small>驱动</small><b>单张</b></button>
+                      <button class="pt-param"><small>格式</small><b>RAW+JPEG</b></button>
+                      <button class="pt-param"><small>画幅</small><b>3:2</b></button>
+                      <button class="pt-param"><small>测光</small><b>多重</b></button>
+                      <button class="pt-param"><small>防抖</small><b>开</b></button>
+                      <button class="pt-param"><small>存储</small><b>卡 + 主机</b></button>
+                    </div>
+                  </div>
+                  <div class="pt-block">
+                    <div class="control-label">监看</div>
+                    <div class="pt-toggles"><button class="on">直方图</button><button class="on">峰值</button><button class="on">斑马纹</button><button>LUT</button><button>网格</button></div>
+                  </div>
+                  <div class="pt-block">
+                    <div class="control-label">拍摄记录 <span class="muted">本次会话 · 12 张</span></div>
+                    <div class="pt-log">
+                      <div><time>12:20</time><span>已取回 DSC02888.JPG</span></div>
+                      <div><time>12:19</time><span>拍摄 · 1/125 f/2.8 ISO 400</span></div>
+                      <div><time>12:18</time><span>白平衡 → 日光</span></div>
+                    </div>
+                  </div>
+                  <div class="pt-capture">
+                    <button class="s1-btn dark"><svg class="i sm"><use href="#i-focus"/></svg>S1 对焦</button>
+                    <button class="big-shutter"><i></i></button>
+                    <button class="tether-side"><svg class="i"><use href="#i-timer"/></svg></button>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
+            <!-- Pad tether without live view: no placeholder, the capture stays. -->
+            <section class="screen" data-pad-screen="camera-noevf">
+              <div class="statusbar"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+              <div class="pad-top">
+                <button class="icon-btn"><svg class="i"><use href="#i-back"/></svg></button>
+                <div class="title">联机拍摄 <span>ZV-E10 · Wi-Fi · 无取景流</span></div>
+                <div class="spacer"></div>
+                <button class="icon-btn" data-goto-pad="history" aria-label="操作历史"><svg class="i"><use href="#i-history"/></svg></button>
+                <div class="segmented small"><button>本机</button><button class="active">联机</button></div>
+                <button class="text-btn" style="color:var(--label);background:var(--surface-3);font-size:12px;padding:6px 12px">断开</button>
+              </div>
+              <div class="pad-tether">
+                <div class="pad-review">
+                  <div class="pad-review-main">
+                    <img src="photos/portrait.jpg" alt="最近拍摄">
+                    <span class="review-badge">最近拍摄 · 12:20</span>
+                    <span class="review-name">DSC02888.JPG · 6000 × 3376</span>
+                    <button class="review-edit" data-goto-pad="editor">编辑</button>
+                  </div>
+                                  <div class="pad-batchbar">
+                  <span>本次拍摄 12 张</span>
+                  <span class="sel">已选 2 张</span>
+                  <button class="pad-batch-btn primary" data-batch-action="批量调整">批量调整</button>
+                  <button class="pad-batch-btn" data-batch-action="批量导出">批量导出</button>
+                  <button class="pad-batch-btn" data-batch-action="套用配方">套用配方</button>
+                </div>
+                                  <div class="pad-strip">
+                  <button class="thumb sel"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="thumb"><img src="photos/street.jpg" alt=""></button>
+                  <button class="thumb sel"><img src="photos/landscape.jpg" alt=""></button>
+                  <button class="thumb"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.25)"></button>
+                  <button class="thumb"><img src="photos/street.jpg" alt="" style="filter:grayscale(.3)"></button>
+                  <button class="thumb"><img src="photos/landscape.jpg" alt="" style="filter:contrast(1.05)"></button>
+                  <button class="thumb"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="thumb"><img src="photos/street.jpg" alt=""></button>
+                </div>
+                </div>
+                <aside class="pt-panel">
+                  <div class="pt-head"><span class="live-dot off"></span><strong>ZV-E10</strong><span>Wi-Fi</span><span class="right">电池 86% · 128 GB</span></div>
+                  <div class="no-monitor-row"><svg class="i sm"><use href="#i-camera"/></svg><span>取景流不可用 · 参数与快门仍可用</span></div>
+                                    <div class="pt-block">
+                    <div class="control-label">曝光 <span class="muted">点数值直接改</span></div>
+                    <div class="pt-param-grid">
+                      <button class="pt-param"><small>快门</small><b>1/125</b></button>
+                      <button class="pt-param"><small>光圈</small><b>f/2.8</b></button>
+                      <button class="pt-param key"><small>ISO</small><b>400</b></button>
+                      <button class="pt-param"><small>曝光补偿</small><b>+0.0</b></button>
+                    </div>
+                  </div>
+                  <div class="pt-block">
+                    <div class="control-label">机身</div>
+                    <div class="pt-param-grid">
+                      <button class="pt-param"><small>白平衡</small><b>日光</b></button>
+                      <button class="pt-param"><small>对焦</small><b>AF-S</b></button>
+                      <button class="pt-param"><small>驱动</small><b>单张</b></button>
+                      <button class="pt-param"><small>格式</small><b>RAW+JPEG</b></button>
+                      <button class="pt-param"><small>画幅</small><b>3:2</b></button>
+                      <button class="pt-param"><small>测光</small><b>多重</b></button>
+                      <button class="pt-param"><small>防抖</small><b>开</b></button>
+                      <button class="pt-param"><small>存储</small><b>卡 + 主机</b></button>
+                    </div>
+                  </div>
+                  <div class="pt-block">
+                    <div class="control-label">监看</div>
+                    <div class="pt-toggles"><button disabled>直方图</button><button disabled>峰值</button><button disabled>斑马纹</button><button disabled>LUT</button><button disabled>网格</button></div>
+                    <p class="pt-note">取景不可用，监看开关不可用；建议改用机身屏幕或外接监视器。</p>
+                  </div>
+                  <div class="pt-block">
+                    <div class="control-label">建议 <span class="muted">来自机身测光</span></div>
+                    <div class="advice-card flat">
+                      <span class="dot"><svg class="i sm"><use href="#i-sun"/></svg></span>
+                      <p><b>拍摄建议</b>环境偏亮，−0.3 EV</p>
+                      <button>应用</button>
+                    </div>
+                  </div>
+                  <div class="pt-block">
+                    <div class="control-label">拍摄记录</div>
+                    <div class="pt-log">
+                      <div><time>12:20</time><span>已取回 DSC02888.JPG</span></div>
+                      <div><time>12:19</time><span>拍摄 · 1/125 f/2.8 ISO 400</span></div>
+                    </div>
+                  </div>
+                  <div class="pt-capture">
+                    <button class="s1-btn dark"><svg class="i sm"><use href="#i-focus"/></svg>S1 对焦</button>
+                    <button class="big-shutter"><i></i></button>
+                    <button class="tether-side"><svg class="i"><use href="#i-timer"/></svg></button>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
+            <!-- Pad history: a full operation list in the dock. -->
+            <section class="screen" data-pad-screen="history">
+              <div class="statusbar"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+              <div class="pad-top">
+                <button class="icon-btn" data-goto-pad="editor"><svg class="i"><use href="#i-back"/></svg></button>
+                <div class="title">历史 <span>6 / 9 · 点击跳转</span></div>
+                <div class="spacer"></div>
+                <button class="icon-btn"><svg class="i"><use href="#i-undo"/></svg></button>
+                <button class="icon-btn"><svg class="i"><use href="#i-redo"/></svg></button>
+                <button class="text-btn primary" style="background:var(--accent);color:#fff;font-size:12px;padding:6px 12px" data-goto-pad="editor">完成</button>
+              </div>
+              <div class="pad-body">
+                <nav class="rail">
+                  <button data-goto-pad="library"><svg class="i"><use href="#i-image"/></svg><span>图库</span></button>
+                  <button data-goto-pad="camera"><svg class="i"><use href="#i-camera"/></svg><span>相机</span></button>
+                  <button class="active"><svg class="i"><use href="#i-history"/></svg><span>历史</span></button>
+                  <button><svg class="i"><use href="#i-gear"/></svg><span>设置</span></button>
+                </nav>
+                <div class="pad-canvas-wrap">
+                  <div class="pad-canvas">
+                    <img class="edited" src="photos/portrait.jpg" alt="花田人像">
+                    <span class="canvas-badge">花田 · 已编辑</span>
+                    <button class="compare-btn" data-compare><svg class="i sm"><use href="#i-eye"/></svg>按住对比</button>
+                    <span class="canvas-zoom">100%</span>
+                  </div>
+                  <div class="pad-filmstrip">
+                    <button class="film active"><img src="photos/portrait.jpg" alt=""></button>
+                    <button class="film"><img src="photos/street.jpg" alt=""></button>
+                    <button class="film"><img src="photos/landscape.jpg" alt=""></button>
+                    <span class="film-count">花田 · 5 张</span>
+                  </div>
+                </div>
+                <aside class="pad-dock history-dock">
+                  <div class="insp-head"><strong>历史</strong><span>6 / 9 · 撤销后仍可前进</span></div>
+                  <div class="hist-list">
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:10</span><span class="hist-body"><strong>打开项目</strong><small>花田.pcraft</small></span></button>
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:11</span><span class="hist-body"><strong>裁剪 4:5</strong><small>画布 4800 × 6000</small></span></button>
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:12</span><span class="hist-body"><strong>调整 · 曝光 +0.3</strong><small>调整图层</small></span></button>
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:13</span><span class="hist-body"><strong>调整 · 高光 −20</strong><small>调整图层</small></span></button>
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:15</span><span class="hist-body"><strong>人像蒙版 · 自动</strong><small>人物 1 人</small></span></button>
+                    <button class="hist-item current"><span class="hist-dot"></span><span class="hist-time">12:18</span><span class="hist-body"><strong>人像精修 · 运行</strong><small>肤色 / 磨皮 / 眼睛</small></span><span class="hist-flag">当前</span></button>
+                    <button class="hist-item future"><span class="hist-dot"></span><span class="hist-time">12:19</span><span class="hist-body"><strong>调整 · 色温 +200</strong><small>可前进</small></span><span class="hist-flag">前进</span></button>
+                    <button class="hist-item future"><span class="hist-dot"></span><span class="hist-time">12:19</span><span class="hist-body"><strong>滤镜 · 清透</strong><small>可前进</small></span><span class="hist-flag">前进</span></button>
+                    <button class="hist-item future"><span class="hist-dot"></span><span class="hist-time">12:20</span><span class="hist-body"><strong>导出预览</strong><small>可前进</small></span><span class="hist-flag">前进</span></button>
+                  </div>
+                  <div class="dock-foot"><span>撤销 / 重做保留在顶栏</span><span>新操作会截断后面的步骤</span></div>
+                </aside>
+              </div>
+            </section>
+
+            <!-- Pad library + projects -->
+            <section class="screen" data-pad-screen="library">
+              <div class="statusbar"><span class="mono">9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="sb-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 4.2a10 10 0 0 1 14 0"/><path d="M3.5 6.8a6.4 6.4 0 0 1 9 0"/><path d="M6 9.3a2.8 2.8 0 0 1 4 0"/><circle cx="8" cy="10.8" r=".8" fill="currentColor" stroke="none"/></svg><span class="sb-battery"><i></i></span></span></div>
+              <div class="pad-top"><div class="title">图库 <span>128 张 · 6 个项目 · 2.4 GB</span></div><div class="spacer"></div><button class="icon-btn"><svg class="i"><use href="#i-search"/></svg></button><button class="text-btn primary" style="background:var(--accent);color:#fff;font-size:12px;padding:6px 12px">导入</button></div>
+              <div class="pad-body">
+                <nav class="rail">
+                  <button class="active"><svg class="i"><use href="#i-image"/></svg><span>图库</span></button>
+                  <button data-goto-pad="camera"><svg class="i"><use href="#i-camera"/></svg><span>相机</span></button>
+                  <button><svg class="i"><use href="#i-folder"/></svg><span>项目</span></button>
+                  <button><svg class="i"><use href="#i-gear"/></svg><span>设置</span></button>
+                </nav>
+                <aside class="pad-albums">
+                  <div class="control-label">项目</div>
+                  <button class="album-row active"><span class="cover"><img src="photos/portrait.jpg" alt=""></span><span>花田<small>1 图层 · 今天</small></span></button>
+                  <button class="album-row"><span class="cover"><img src="photos/street.jpg" alt=""></span><span>街拍-1201<small>7 图层 · 昨天</small></span></button>
+                  <button class="album-row"><span class="cover"><img src="photos/landscape.jpg" alt=""></span><span>山湖<small>3 图层 · 11月30日</small></span></button>
+                  <div class="control-label" style="margin-top:14px">相册</div>
+                  <button class="album-row"><svg class="i sm"><use href="#i-folder"/></svg><span>2026 冬<small>64 张</small></span></button>
+                  <button class="album-row"><svg class="i sm"><use href="#i-folder"/></svg><span>人像<small>38 张</small></span></button>
+                  <button class="album-row"><svg class="i sm"><use href="#i-folder"/></svg><span>已修<small>12 张</small></span></button>
+                  <div class="album-foot">本机占用 2.4 GB</div>
+                </aside>
+                <div class="pad-grid">
+                  <div class="filter-row"><span class="filter-pill active">全部</span><span class="filter-pill">照片</span><span class="filter-pill">项目</span><span class="filter-pill">已修</span><span class="filter-pill">RAW</span></div>
+                  <div class="suggest-row" style="margin:0 0 8px"><span class="suggest-ic"><svg class="i sm"><use href="#i-sparkles"/></svg></span><span class="suggest-text"><strong>这组有 2 张背景里有路人</strong><small>人物检测 · 可一键清除</small></span><span class="suggest-go" data-planned="去路人">处理</span></div>
+                  <div class="grid-6">
+                    <button class="photo-cell"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                    <button class="photo-cell"><img src="photos/street.jpg" alt=""><span class="tag">街拍 · 3 人</span></button>
+                    <button class="photo-cell"><img src="photos/landscape.jpg" alt=""><span class="tag">风光</span></button>
+                    <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.25)"><span class="tag">项目</span></button>
+                    <button class="photo-cell"><img src="photos/landscape.jpg" alt="" style="filter:contrast(1.1)"><span class="tag">已修</span></button>
+                    <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:grayscale(.35)"><span class="tag">街拍</span></button>
+                    <button class="photo-cell"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                    <button class="photo-cell"><img src="photos/landscape.jpg" alt=""><span class="tag">风光</span></button>
+                    <button class="photo-cell"><img src="photos/street.jpg" alt=""><span class="tag">街拍</span></button>
+                    <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:saturate(.4)"><span class="tag">人像</span></button>
+                    <button class="photo-cell"><img src="photos/landscape.jpg" alt="" style="filter:brightness(.92)"><span class="tag">风光</span></button>
+                    <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:sepia(.35)"><span class="tag">街拍</span></button>
+                    <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:contrast(1.08)"><span class="tag">人像</span></button>
+                    <button class="photo-cell"><img src="photos/street.jpg" alt=""><span class="tag">街拍</span></button>
+                    <button class="photo-cell"><img src="photos/landscape.jpg" alt="" style="filter:saturate(.7)"><span class="tag">风光</span></button>
+                    <button class="photo-cell"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                    <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:grayscale(.5)"><span class="tag">已修</span></button>
+                    <button class="photo-cell"><img src="photos/landscape.jpg" alt=""><span class="tag">风光</span></button>
+                    <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.2)"><span class="tag">项目</span></button>
+                    <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:brightness(.9)"><span class="tag">街拍</span></button>
+                    <button class="photo-cell"><img src="photos/landscape.jpg" alt="" style="filter:saturate(.8)"><span class="tag">风光</span></button>
+                    <button class="photo-cell"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                    <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:contrast(1.05)"><span class="tag">街拍</span></button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+          </div>
+        </div>
+      </div>
+
+      <aside class="notes">
+        <h3>Pad 的关键规则</h3>
+        <ul>
+          <li>编辑页：画布 + 底部胶片带 + 348pt dock；dock 里直方图、8 个双列滑杆、建议、预设、图层同时在场；顶栏保留撤销/重做和「历史」。</li>
+          <li>联机页的主区是最近拍摄（可编辑），底部是本次拍摄条和批量条；实时取景放右侧面板，开关关掉即消失，不占主区。</li>
+          <li>右侧机身处方 4 列、监看开关、拍摄记录和 S1/快门同屏；无取景时只把取景块换成一条状态，参数和快门不动。</li>
+          <li>历史是独立页：画布 + 348pt dock 的步骤列表，当前/后续（前进）分开，点选即可跳转。</li>
+          <li>图库是两栏：项目/相册 + 6 列网格；AI 建议只在网格上方出现一条，多选后才出批量动作。</li>
+        </ul>
+        <p class="fine">Pad 沿用 Compositor 的「画布 + 控制列」规则，但把控制列做成真机顺序的处方；实时取景只是面板里的一块，不再占据画布。</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= DESKTOP ================= -->
+  <section class="device-block" id="desktop">
+    <div class="device-head">
+      <div>
+        <h2>桌面 <span>1280 × 800</span></h2>
+        <p>左侧来源、中央画布、右侧检查器；联机是左侧的一个来源，不是另一个应用。</p>
+      </div>
+      <div class="chips" data-switch="desktop">
+        <button class="chip active" data-screen="editor">编辑器</button>
+        <button class="chip" data-screen="history">操作历史</button>
+        <button class="chip" data-screen="tether">联机 · 监看</button>
+        <button class="chip" data-screen="tether-noevf">联机 · 无取景</button>
+        <button class="chip" data-screen="library">图库 · 选择</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="desk-scale">
+        <div class="desk-frame">
+
+          <!-- Desktop editor -->
+          <section class="screen active" data-desktop-screen="editor" style="position:absolute;inset:0">
+            <div class="desk-titlebar"><span class="traffic"><i></i><i></i><i></i></span><div class="desk-title">花田.pcraft — PhotoCraft</div><span style="width:41px"></span></div>
+            <div class="desk-body">
+              <aside class="desk-sidebar">
+                <div class="side-section">
+                  <div class="side-label">来源</div>
+                  <div class="side-row active"><svg class="i"><use href="#i-image"/></svg>图库<span class="count">128</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>项目<span class="count">6</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-camera"/></svg>联机拍摄</div>
+                </div>
+                <div class="side-section">
+                  <div class="side-label">项目</div>
+                  <div class="side-row">花田.pcraft<span class="count">3 层</span></div>
+                  <div class="side-row">街拍-1201.pcraft<span class="count">7 层</span></div>
+                  <div class="side-row">山湖.pcraft<span class="count">3 层</span></div>
+                </div>
+                <div class="side-section">
+                  <div class="side-label">相册</div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>2026 冬<span class="count">64</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>人像<span class="count">38</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>已修<span class="count">12</span></div>
+                </div>
+                <div class="side-section" style="margin-top:auto;padding-bottom:10px"><div class="side-label">本机 2.4 GB</div><div class="side-row"><svg class="i"><use href="#i-plus"/></svg>导入…</div></div>
+              </aside>
+              <div class="desk-main">
+                <div class="desk-toolbar">
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-arrow"/></svg></button>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-crop"/></svg></button>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-person"/></svg></button>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-erase"/></svg></button>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-wand"/></svg></button>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-text"/></svg></button>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-layers"/></svg></button>
+                  <span class="tool-name">调整 · 人像图层 · 3 个图层</span>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-undo"/></svg></button>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-redo"/></svg></button>
+                  <button class="icon-btn" data-goto-desktop="history" aria-label="操作历史"><svg class="i sm"><use href="#i-history"/></svg></button>
+                </div>
+                <div class="desk-canvas">
+                  <img class="edited" src="photos/portrait.jpg" alt="花田人像">
+                  <span class="canvas-badge">花田 · 6000 × 4000 · 已编辑</span>
+                  <button class="compare-chip" data-compare><svg class="i sm"><use href="#i-eye"/></svg>按住对比原图</button>
+                  <span class="canvas-zoom">42%</span>
+                </div>
+                <div class="desk-filmstrip">
+                  <button class="film active"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="film"><img src="photos/street.jpg" alt=""></button>
+                  <button class="film"><img src="photos/landscape.jpg" alt=""></button>
+                  <button class="film"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.2)"></button>
+                  <button class="film"><img src="photos/street.jpg" alt="" style="filter:grayscale(.6)"></button>
+                  <span class="film-count">花田 · 5 张</span>
+                </div>
+                <div class="desk-statusbar"><span>RGB · 8 位 · 6000 × 4000 · sRGB</span><span>人像蒙版 · 100%</span></div>
+              </div>
+              <aside class="desk-inspector">
+                <div class="insp-head"><strong>调整</strong><span>实时预览</span></div>
+                <div class="insp-body">
+                  <div class="hist-panel wide" style="height:44px;margin:0 0 12px"><i style="height:8%"></i><i style="height:14%"></i><i style="height:22%"></i><i style="height:30%"></i><i style="height:42%"></i><i style="height:55%"></i><i style="height:68%"></i><i style="height:80%"></i><i style="height:88%"></i><i style="height:94%"></i><i style="height:90%"></i><i style="height:82%"></i><i style="height:70%"></i><i style="height:58%"></i><i style="height:48%"></i><i style="height:40%"></i><i style="height:34%"></i><i style="height:28%"></i><i style="height:22%"></i><i style="height:16%"></i><i style="height:12%"></i><i style="height:9%"></i><i style="height:7%"></i><i style="height:5%"></i></div>
+                  <div class="insp-group">
+                    <h4>光效</h4>
+                    <div class="insp-row"><span>曝光</span><b>+0.3</b></div>
+                    <div class="insp-row"><span>对比度</span><b>0</b></div>
+                    <div class="insp-row"><span>高光</span><b>−20</b></div>
+                    <div class="insp-row"><span>阴影</span><b>+15</b></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>颜色</h4>
+                    <div class="insp-row"><span>饱和度</span><b>+5</b></div>
+                    <div class="insp-row"><span>色温</span><b>5600 K</b></div>
+                    <div class="insp-row"><span>色调</span><b>0</b></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>细节</h4>
+                    <div class="insp-row"><span>清晰度</span><b>+8</b></div>
+                    <div class="insp-row"><span>降噪</span><b>12</b></div>
+                  </div>
+                  <div class="insp-suggest"><svg class="i sm"><use href="#i-sparkles"/></svg><span><b>人像精修</b><small>检测到 1 张脸 · 肤色 / 磨皮 / 眼睛</small></span><button class="mini-btn" data-recipe-once="人像精修">运行</button></div>
+                  <div class="insp-group">
+                    <h4>预设 <span>人像</span></h4>
+                    <div class="insp-presets">
+                      <button class="preset"><img src="photos/portrait.jpg" alt=""><small>原片</small></button>
+                      <button class="preset active"><img src="photos/portrait.jpg" alt="" style="filter:brightness(1.06) saturate(1.05)"><small>清透</small></button>
+                      <button class="preset"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.3)"><small>暖调</small></button>
+                      <button class="preset"><img src="photos/portrait.jpg" alt="" style="filter:grayscale(1)"><small>黑白</small></button>
+                    </div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>图层 <span>3 个 · 1 蒙版</span></h4>
+                    <div class="insp-layer"><span class="lt"><img src="photos/portrait.jpg" alt=""></span><span class="name">人像</span><span class="badge-mini">蒙版</span><svg class="i sm"><use href="#i-eye"/></svg></div>
+                    <div class="insp-layer"><span class="lt"><img src="photos/portrait.jpg" alt="" style="filter:brightness(1.1)"></span><span class="name">曲线</span><span class="badge-mini">调整</span><svg class="i sm"><use href="#i-eye"/></svg></div>
+                    <div class="insp-layer"><span class="lt"><img src="photos/portrait.jpg" alt="" style="filter:saturate(.2)"></span><span class="name">背景</span><span class="badge-mini">原图</span><svg class="i sm"><use href="#i-eye"/></svg></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>历史 <span>6 / 9</span><button class="insp-link" data-goto-desktop="history">查看全部</button></h4>
+                    <div class="insp-hist current"><time>12:18</time><span>人像精修 · 运行</span><em>当前</em></div>
+                    <div class="insp-hist"><time>12:15</time><span>人像蒙版 · 自动</span></div>
+                    <div class="insp-hist future"><time>12:19</time><span>调整 · 色温 +200</span><em>前进</em></div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- Desktop tether: the capture is the main subject; live view is a panel block. -->
+          <section class="screen" data-desktop-screen="tether" style="position:absolute;inset:0">
+            <div class="desk-titlebar"><span class="traffic"><i></i><i></i><i></i></span><div class="desk-title">联机拍摄 — ZV-E10 · Wi-Fi</div><span style="width:41px"></span></div>
+            <div class="desk-body">
+              <aside class="desk-sidebar">
+                <div class="side-section">
+                  <div class="side-label">来源</div>
+                  <div class="side-row"><svg class="i"><use href="#i-image"/></svg>图库<span class="count">128</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>项目<span class="count">6</span></div>
+                  <div class="side-row active"><svg class="i"><use href="#i-camera"/></svg>联机拍摄</div>
+                </div>
+                <div class="side-section">
+                  <div class="side-label">机身</div>
+                  <div class="side-row active">ZV-E10<span class="count">已连接</span></div>
+                  <div class="side-row">电池 86%<span class="count">128 GB</span></div>
+                  <div class="side-row">RAW + JPEG<span class="count">3:2</span></div>
+                  <div class="side-row">固件 2.00<span class="count">12 分钟</span></div>
+                </div>
+                <div class="side-section">
+                  <div class="side-label">本次拍摄</div>
+                  <div class="side-row">已拍 12 张<span class="count">55.2 MB</span></div>
+                  <div class="side-row">已选 2 张<span class="count">批量</span></div>
+                </div>
+                <div class="side-section" style="margin-top:auto;padding-bottom:10px">
+                  <div class="side-row"><svg class="i"><use href="#i-wifi"/></svg>重新扫描</div>
+                  <div class="side-row"><svg class="i"><use href="#i-close"/></svg>断开机身</div>
+                </div>
+              </aside>
+              <div class="desk-main">
+                <div class="desk-review">
+                  <div class="desk-review-main">
+                    <img src="photos/portrait.jpg" alt="最近拍摄">
+                    <span class="review-badge">最近拍摄 · 12:20</span>
+                    <span class="review-name">DSC02888.JPG · 6000 × 3376</span>
+                    <button class="review-edit" data-goto-desktop="editor">编辑</button>
+                  </div>
+                <div class="desk-batchbar">
+                  <span>本次拍摄 12 张</span><span class="sel">已选 2 张</span>
+                  <button class="desk-batch-btn primary" data-batch-action="批量调整">批量调整</button>
+                  <button class="desk-batch-btn" data-batch-action="批量导出">批量导出</button>
+                  <button class="desk-batch-btn" data-batch-action="套用配方">套用配方</button>
+                </div>
+                <div class="desk-filmstrip">
+                  <button class="film sel"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="film"><img src="photos/street.jpg" alt=""></button>
+                  <button class="film sel"><img src="photos/landscape.jpg" alt=""></button>
+                  <button class="film"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.25)"></button>
+                  <button class="film"><img src="photos/street.jpg" alt="" style="filter:grayscale(.3)"></button>
+                  <button class="film"><img src="photos/landscape.jpg" alt="" style="filter:contrast(1.05)"></button>
+                  <button class="film"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="film"><img src="photos/street.jpg" alt=""></button>
+                  <span class="film-count">本次拍摄 12 张 · 已选 2</span>
+                </div>
+                <div class="desk-capturebar">
+                  <span class="min"><svg class="i"><use href="#i-focus"/></svg>S1 对焦</span>
+                  <span class="min"><svg class="i"><use href="#i-grid"/></svg>网格</span>
+                  <button class="shutter"><i></i></button>
+                  <span class="min"><svg class="i"><use href="#i-timer"/></svg>计时</span>
+                  <span class="min"><svg class="i"><use href="#i-sliders"/></svg>机身</span>
+                </div>
+                <div class="desk-statusbar"><span>Wi-Fi · 8 fps · 延迟 120 ms</span><span>12 张 · 55.2 MB</span></div>
+                </div>
+              </div>
+              <aside class="desk-inspector">
+                <div class="insp-head"><strong>监看</strong><span>机身与取景</span></div>
+                <div class="insp-body">
+                  <div class="insp-group desk-monitor" data-panel-monitor>
+                    <h4 class="monitor-head">实时取景 <span>面板内 · 8 fps</span><button class="switch on" data-monitor-toggle aria-label="实时取景"><i></i></button></h4>
+                    <div class="pm-view">
+                      <img src="photos/portrait.jpg" alt="实时取景">
+                      <div class="grid-lines"></div>
+                      <div class="af-box"></div>
+                      <div class="hist"><i style="height:16%"></i><i style="height:34%"></i><i style="height:58%"></i><i style="height:82%"></i><i style="height:94%"></i><i style="height:62%"></i><i style="height:38%"></i><i style="height:20%"></i></div>
+                      <span class="scope-chip top">斑马纹 95%</span>
+                      <span class="scope-chip bottom">1024 × 576</span>
+                    </div>
+                  </div>
+                  <div class="monitor-off-row light" data-monitor-off hidden><svg class="i sm"><use href="#i-camera"/></svg><span>实时取景已关闭 · 不占空间</span><button data-monitor-toggle>打开</button></div>
+                  <div class="insp-group">
+                    <h4>曝光</h4>
+                    <div class="insp-row"><span>快门</span><b>1/125</b></div>
+                    <div class="insp-row"><span>光圈</span><b>f/2.8</b></div>
+                    <div class="insp-row"><span>ISO</span><b>400</b></div>
+                    <div class="insp-row"><span>曝光补偿</span><b>+0.0</b></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>机身</h4>
+                    <div class="insp-row"><span>白平衡</span><b>日光</b></div>
+                    <div class="insp-row"><span>对焦</span><b>AF-S</b></div>
+                    <div class="insp-row"><span>驱动</span><b>单张</b></div>
+                    <div class="insp-row"><span>测光</span><b>多重</b></div>
+                    <div class="insp-row"><span>防抖</span><b>开</b></div>
+                    <div class="insp-row"><span>存储</span><b>卡 + 主机</b></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>监看</h4>
+                    <div class="insp-toggles"><button class="on">直方图</button><button class="on">峰值</button><button class="on">斑马纹</button><button>LUT</button><button>网格</button></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>记录</h4>
+                    <div class="insp-hist"><time>12:20</time><span>取回 DSC02888.JPG</span></div>
+                    <div class="insp-hist"><time>12:19</time><span>拍摄 1/125 f/2.8 ISO 400</span></div>
+                    <div class="insp-hist"><time>12:18</time><span>白平衡 → 日光</span></div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- Desktop tether without live view -->
+          <section class="screen" data-desktop-screen="tether-noevf" style="position:absolute;inset:0">
+            <div class="desk-titlebar"><span class="traffic"><i></i><i></i><i></i></span><div class="desk-title">联机拍摄 — ZV-E10 · 无取景流</div><span style="width:41px"></span></div>
+            <div class="desk-body">
+              <aside class="desk-sidebar">
+                <div class="side-section">
+                  <div class="side-label">来源</div>
+                  <div class="side-row"><svg class="i"><use href="#i-image"/></svg>图库<span class="count">128</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>项目<span class="count">6</span></div>
+                  <div class="side-row active"><svg class="i"><use href="#i-camera"/></svg>联机拍摄</div>
+                </div>
+                <div class="side-section">
+                  <div class="side-label">机身</div>
+                  <div class="side-row active">ZV-E10<span class="count">遥控</span></div>
+                  <div class="side-row">电池 86%<span class="count">128 GB</span></div>
+                  <div class="side-row">RAW + JPEG<span class="count">3:2</span></div>
+                  <div class="side-row">固件 2.00<span class="count">4 分钟</span></div>
+                </div>
+                <div class="side-section">
+                  <div class="side-label">本次拍摄</div>
+                  <div class="side-row">已拍 12 张<span class="count">55.2 MB</span></div>
+                  <div class="side-row">已选 2 张<span class="count">批量</span></div>
+                </div>
+                <div class="side-section" style="margin-top:auto;padding-bottom:10px"><div class="side-row"><svg class="i"><use href="#i-close"/></svg>断开机身</div></div>
+              </aside>
+              <div class="desk-main">
+                <div class="desk-review">
+                  <div class="desk-review-main">
+                    <img src="photos/portrait.jpg" alt="最近拍摄">
+                    <span class="review-badge">最近拍摄 · 12:20</span>
+                    <span class="review-name">DSC02888.JPG · 6000 × 3376</span>
+                    <button class="review-edit" data-goto-desktop="editor">编辑</button>
+                  </div>
+                <div class="desk-batchbar">
+                  <span>本次拍摄 12 张</span><span class="sel">已选 2 张</span>
+                  <button class="desk-batch-btn primary" data-batch-action="批量调整">批量调整</button>
+                  <button class="desk-batch-btn" data-batch-action="批量导出">批量导出</button>
+                  <button class="desk-batch-btn" data-batch-action="套用配方">套用配方</button>
+                </div>
+                <div class="desk-filmstrip">
+                  <button class="film sel"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="film"><img src="photos/street.jpg" alt=""></button>
+                  <button class="film sel"><img src="photos/landscape.jpg" alt=""></button>
+                  <button class="film"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.25)"></button>
+                  <button class="film"><img src="photos/street.jpg" alt="" style="filter:grayscale(.3)"></button>
+                  <button class="film"><img src="photos/landscape.jpg" alt="" style="filter:contrast(1.05)"></button>
+                  <button class="film"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="film"><img src="photos/street.jpg" alt=""></button>
+                  <span class="film-count">本次拍摄 12 张 · 已选 2</span>
+                </div>
+                <div class="desk-capturebar">
+                  <span class="min"><svg class="i"><use href="#i-focus"/></svg>S1 对焦</span>
+                  <span class="min"><svg class="i"><use href="#i-grid"/></svg>网格</span>
+                  <button class="shutter"><i></i></button>
+                  <span class="min"><svg class="i"><use href="#i-timer"/></svg>计时</span>
+                  <span class="min"><svg class="i"><use href="#i-sliders"/></svg>机身</span>
+                </div>
+                <div class="desk-statusbar"><span>Wi-Fi · 8 fps · 延迟 120 ms</span><span>12 张 · 55.2 MB</span></div>
+                </div>
+              </div>
+              <aside class="desk-inspector">
+                <div class="insp-head"><strong>机身</strong><span>无取景 · 仍可拍</span></div>
+                <div class="insp-body">
+                  <div class="monitor-off-row light" style="margin-bottom:10px"><svg class="i sm"><use href="#i-camera"/></svg><span>取景流不可用 · 参数与快门仍可用</span></div>
+                  <div class="insp-group">
+                    <h4>曝光</h4>
+                    <div class="insp-row"><span>快门</span><b>1/125</b></div>
+                    <div class="insp-row"><span>光圈</span><b>f/2.8</b></div>
+                    <div class="insp-row"><span>ISO</span><b>400</b></div>
+                    <div class="insp-row"><span>曝光补偿</span><b>+0.0</b></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>机身</h4>
+                    <div class="insp-row"><span>白平衡</span><b>日光</b></div>
+                    <div class="insp-row"><span>对焦</span><b>AF-S</b></div>
+                    <div class="insp-row"><span>驱动</span><b>单张</b></div>
+                    <div class="insp-row"><span>测光</span><b>多重</b></div>
+                    <div class="insp-row"><span>防抖</span><b>开</b></div>
+                    <div class="insp-row"><span>存储</span><b>卡 + 主机</b></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>监看</h4>
+                    <div class="insp-toggles"><button disabled>直方图</button><button disabled>峰值</button><button disabled>斑马纹</button><button disabled>LUT</button><button disabled>网格</button></div>
+                    <p class="pt-note" style="color:var(--muted)">取景不可用，监看开关不可用。</p>
+                  </div>
+                  <div class="insp-group">
+                    <h4>记录</h4>
+                    <div class="insp-hist"><time>12:20</time><span>取回 DSC02888.JPG</span></div>
+                    <div class="insp-hist"><time>12:19</time><span>拍摄 1/125 f/2.8 ISO 400</span></div>
+                    <div class="insp-hist"><time>12:18</time><span>白平衡 → 日光</span></div>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- Desktop history: a full operation list, with redoable future steps. -->
+          <section class="screen" data-desktop-screen="history" style="position:absolute;inset:0">
+            <div class="desk-titlebar"><span class="traffic"><i></i><i></i><i></i></span><div class="desk-title">花田.pcraft — 历史</div><span style="width:41px"></span></div>
+            <div class="desk-body">
+              <aside class="desk-sidebar">
+                <div class="side-section">
+                  <div class="side-label">来源</div>
+                  <div class="side-row active"><svg class="i"><use href="#i-image"/></svg>图库<span class="count">128</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>项目<span class="count">6</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-camera"/></svg>联机拍摄</div>
+                </div>
+                <div class="side-section">
+                  <div class="side-label">当前项目</div>
+                  <div class="side-row active">花田.pcraft<span class="count">6 / 9</span></div>
+                  <div class="side-row">街拍-1201.pcraft<span class="count">3 层</span></div>
+                </div>
+              </aside>
+              <div class="desk-main">
+                <div class="desk-toolbar">
+                  <button class="icon-btn" data-goto-desktop="editor"><svg class="i sm"><use href="#i-back"/></svg></button>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-undo"/></svg></button>
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-redo"/></svg></button>
+                  <span class="tool-name">历史 · 6 / 9</span>
+                </div>
+                <div class="desk-canvas">
+                  <img class="edited" src="photos/portrait.jpg" alt="花田人像">
+                  <span class="canvas-badge">花田 · 已编辑</span>
+                  <button class="compare-chip" data-compare><svg class="i sm"><use href="#i-eye"/></svg>按住对比原图</button>
+                  <span class="canvas-zoom">42%</span>
+                </div>
+                <div class="desk-filmstrip">
+                  <button class="film active"><img src="photos/portrait.jpg" alt=""></button>
+                  <button class="film"><img src="photos/street.jpg" alt=""></button>
+                  <button class="film"><img src="photos/landscape.jpg" alt=""></button>
+                  <span class="film-count">花田 · 5 张</span>
+                </div>
+                <div class="desk-statusbar"><span>RGB · 8 位 · 6000 × 4000</span><span>历史 6 / 9</span></div>
+              </div>
+              <aside class="desk-inspector">
+                <div class="insp-head"><strong>历史</strong><span>6 / 9 · 点击跳转</span></div>
+                <div class="insp-body">
+                  <div class="hist-banner" style="margin:0 0 10px"><svg class="i sm"><use href="#i-history"/></svg><span>撤销后没有新操作，仍可前进；做新操作会截断后面的步骤。</span></div>
+                  <div class="hist-list">
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:10</span><span class="hist-body"><strong>打开项目</strong><small>花田.pcraft</small></span></button>
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:11</span><span class="hist-body"><strong>裁剪 4:5</strong><small>画布 4800 × 6000</small></span></button>
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:12</span><span class="hist-body"><strong>调整 · 曝光 +0.3</strong><small>调整图层</small></span></button>
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:13</span><span class="hist-body"><strong>调整 · 高光 −20</strong><small>调整图层</small></span></button>
+                    <button class="hist-item"><span class="hist-dot"></span><span class="hist-time">12:15</span><span class="hist-body"><strong>人像蒙版 · 自动</strong><small>人物 1 人</small></span></button>
+                    <button class="hist-item current"><span class="hist-dot"></span><span class="hist-time">12:18</span><span class="hist-body"><strong>人像精修 · 运行</strong><small>肤色 / 磨皮 / 眼睛</small></span><span class="hist-flag">当前</span></button>
+                    <button class="hist-item future"><span class="hist-dot"></span><span class="hist-time">12:19</span><span class="hist-body"><strong>调整 · 色温 +200</strong><small>可前进</small></span><span class="hist-flag">前进</span></button>
+                    <button class="hist-item future"><span class="hist-dot"></span><span class="hist-time">12:19</span><span class="hist-body"><strong>滤镜 · 清透</strong><small>可前进</small></span><span class="hist-flag">前进</span></button>
+                    <button class="hist-item future"><span class="hist-dot"></span><span class="hist-time">12:20</span><span class="hist-body"><strong>导出预览</strong><small>可前进</small></span><span class="hist-flag">前进</span></button>
+                  </div>
+                  <p class="insp-note">撤销 / 重做按钮保留在顶部工具栏；任意步骤可点选。</p>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- Desktop library with contextual actions -->
+          <section class="screen" data-desktop-screen="library" style="position:absolute;inset:0">
+            <div class="desk-titlebar"><span class="traffic"><i></i><i></i><i></i></span><div class="desk-title">图库 — 2 张已选</div><span style="width:41px"></span></div>
+            <div class="desk-body">
+              <aside class="desk-sidebar">
+                <div class="side-section">
+                  <div class="side-label">来源</div>
+                  <div class="side-row active"><svg class="i"><use href="#i-image"/></svg>图库<span class="count">128</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>项目<span class="count">6</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-camera"/></svg>联机拍摄</div>
+                </div>
+                <div class="side-section">
+                  <div class="side-label">项目</div>
+                  <div class="side-row">花田<span class="count">1 层</span></div>
+                  <div class="side-row">街拍-1201<span class="count">7 层</span></div>
+                  <div class="side-row">山湖<span class="count">3 层</span></div>
+                </div>
+                <div class="side-section">
+                  <div class="side-label">相册</div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>2026 冬<span class="count">64</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>人像<span class="count">38</span></div>
+                  <div class="side-row"><svg class="i"><use href="#i-folder"/></svg>已修<span class="count">12</span></div>
+                </div>
+                <div class="side-section" style="margin-top:auto;padding-bottom:10px"><div class="side-label">本机 2.4 GB</div><div class="side-row"><svg class="i"><use href="#i-plus"/></svg>导入…</div></div>
+              </aside>
+              <div class="desk-main">
+                <div class="desk-toolbar">
+                  <button class="icon-btn"><svg class="i sm"><use href="#i-search"/></svg></button>
+                  <div class="filter-row" style="margin:0 8px"><span class="filter-pill active">全部</span><span class="filter-pill">照片</span><span class="filter-pill">RAW</span><span class="filter-pill">已修</span></div>
+                  <span class="tool-name">128 张 · 2026 年 12 月</span>
+                </div>
+                <div class="desk-selectbar">
+                  <span class="sel-count">已选 2 张</span>
+                  <span class="sel-hint"><svg class="i sm"><use href="#i-sparkles"/></svg>背景有 2 个路人 · 可清除</span>
+                  <button class="sel-btn primary" data-planned="去路人"><svg class="i sm"><use href="#i-erase"/></svg>去路人</button>
+                  <button class="sel-btn" data-recipe-once="人像精修"><svg class="i sm"><use href="#i-sparkles"/></svg>人像精修</button>
+                  <button class="sel-btn" data-batch-action="批量调整">批量调整</button>
+                  <button class="sel-btn">导出</button>
+                </div>
+                <div class="desk-grid">
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                  <button class="photo-cell sel"><img src="photos/street.jpg" alt=""><span class="check"></span><span class="tag">街拍 · 3 人</span></button>
+                  <button class="photo-cell"><img src="photos/landscape.jpg" alt=""><span class="tag">风光</span></button>
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.2)"><span class="tag">项目</span></button>
+                  <button class="photo-cell"><img src="photos/landscape.jpg" alt="" style="filter:contrast(1.08)"><span class="tag">已修</span></button>
+                  <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:grayscale(.35)"><span class="tag">街拍</span></button>
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                  <button class="photo-cell"><img src="photos/landscape.jpg" alt=""><span class="tag">风光</span></button>
+                  <button class="photo-cell sel"><img src="photos/street.jpg" alt="" style="filter:sepia(.12)"><span class="check"></span><span class="tag">街拍 · 3 人</span></button>
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:saturate(.4)"><span class="tag">人像</span></button>
+                  <button class="photo-cell"><img src="photos/landscape.jpg" alt="" style="filter:brightness(.92)"><span class="tag">风光</span></button>
+                  <button class="photo-cell"><img src="photos/street.jpg" alt=""><span class="tag">街拍</span></button>
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:contrast(1.06)"><span class="tag">人像</span></button>
+                  <button class="photo-cell"><img src="photos/landscape.jpg" alt="" style="filter:saturate(.7)"><span class="tag">风光</span></button>
+                  <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:grayscale(.5)"><span class="tag">已修</span></button>
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                  <button class="photo-cell"><img src="photos/landscape.jpg" alt=""><span class="tag">风光</span></button>
+                  <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:sepia(.3)"><span class="tag">街拍</span></button>
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:sepia(.25)"><span class="tag">项目</span></button>
+                  <button class="photo-cell"><img src="photos/landscape.jpg" alt="" style="filter:contrast(1.1)"><span class="tag">已修</span></button>
+                  <button class="photo-cell"><img src="photos/street.jpg" alt=""><span class="tag">街拍</span></button>
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                  <button class="photo-cell"><img src="photos/landscape.jpg" alt=""><span class="tag">风光</span></button>
+                  <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:brightness(.95)"><span class="tag">街拍</span></button>
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt="" style="filter:saturate(.5)"><span class="tag">人像</span></button>
+                  <button class="photo-cell"><img src="photos/landscape.jpg" alt="" style="filter:sepia(.18)"><span class="tag">风光</span></button>
+                  <button class="photo-cell"><img src="photos/street.jpg" alt="" style="filter:grayscale(.4)"><span class="tag">已修</span></button>
+                  <button class="photo-cell"><img src="photos/portrait.jpg" alt=""><span class="tag">人像</span></button>
+                </div>
+                <div class="desk-statusbar"><span>128 张 · 2 已选 · 按拍摄日期</span><span>本机 2.4 GB · 同步关闭</span></div>
+              </div>
+              <aside class="desk-inspector">
+                <div class="insp-head"><strong>选择</strong><span>2 张</span></div>
+                <div class="insp-body">
+                  <div class="insp-group">
+                    <h4>文件</h4>
+                    <div class="insp-row"><span>名称</span><b>DSC02886.JPG</b></div>
+                    <div class="insp-row"><span>尺寸</span><b>6000 × 4000</b></div>
+                    <div class="insp-row"><span>相机</span><b>ZV-E10</b></div>
+                    <div class="insp-row"><span>镜头</span><b>16–50 mm</b></div>
+                    <div class="insp-row"><span>拍摄时间</span><b>12 月 1 日 16:42</b></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>人物检测</h4>
+                    <div class="insp-row"><span>画面人物</span><b>3 人</b></div>
+                    <div class="insp-row"><span>背景路人</span><b class="part">2 人</b></div>
+                    <div class="insp-row"><span>人物蒙版</span><b class="yes">可用</b></div>
+                  </div>
+                  <div class="insp-group">
+                    <h4>可执行</h4>
+                    <button class="insp-action" data-planned="去路人"><svg class="i sm"><use href="#i-erase"/></svg><span><b>去路人</b><small>清除背景 2 人，写入图层组</small></span><em class="part">规划</em></button>
+                    <button class="insp-action" data-recipe-once="人像精修"><svg class="i sm"><use href="#i-sparkles"/></svg><span><b>人像精修</b><small>肤色 / 磨皮 / 眼睛</small></span><em class="yes">可用</em></button>
+                    <button class="insp-action" data-planned="换天空"><svg class="i sm"><use href="#i-sky"/></svg><span><b>换天空</b><small>天空蒙版 + 匹配色温</small></span><em class="no-text">规划</em></button>
+                  </div>
+                  <p class="insp-note">只对选中的 2 张运行；结果写入图层组，历史里一条记录，可整体撤销。</p>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+        </div>
+      </div>
+
+      <aside class="notes">
+        <h3>桌面的关键规则</h3>
+        <ul>
+          <li>左栏是「来源」：图库、项目、联机拍摄同一层级；联机不是另一个窗口，选中它只换中央内容。</li>
+          <li>中央没有全局「AI」页：配方出现在它要作用的上下文里——图库选中照片时出现在操作条，编辑器里出现在检查器与所选图层旁。</li>
+          <li>联机页主区是最近拍摄 + 本次拍摄条 + 批量条；实时取景是右侧检查器顶部的一块，开关关掉即收起；无取景时只留一条状态。</li>
+          <li>历史是独立页：右侧完整步骤列表，当前/可前进分开，点选跳转；顶部工具栏保留撤销/重做。画布底部「按住对比原图」做前后对比。</li>
+          <li>图库多选后才出现「批量调整 / 批量导出」和可选的局部操作；批量动作永远绑定当前选择，不做常驻入口。</li>
+        </ul>
+        <p class="fine">桌面已有的检查器、联机面板、建议卡都能直接落进这套骨架；这里的改动是入口、主区归属与密度，不是引擎能力。</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= MATRIX ================= -->
+  <section class="panel" id="matrix">
+    <h2>桌面功能 → 移动端落点</h2>
+    <p>桌面已有的每一项能力，在 Pad 和手机上放在哪里、保留到什么程度。批量处理是通用能力，AI 只是其中一种可选的局部操作，不占一级入口。<span class="yes">已有</span> · <span class="part">部分 / 待适配</span> · <span class="no">规划中</span></p>
+    <table class="matrix">
+      <thead><tr><th>桌面功能</th><th>桌面位置</th><th>Pad</th><th>手机</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="5">图库与文档</td></tr>
+        <tr><td>图库 / 导入</td><td>左栏来源「图库」+ 导入</td><td>左栏 + 两栏网格</td><td>图库 tab + 导入行</td><td class="yes">已有</td></tr>
+        <tr><td>项目 / 文档结构</td><td>左栏项目 + 检查器图层</td><td>左栏项目 + dock 图层</td><td>项目 tab + 编辑器图层面板</td><td class="yes">已有</td></tr>
+        <tr><td>相册 / 筛选 / 搜索</td><td>左栏相册 + 工具栏筛选</td><td>相册栏 + 筛选 chips</td><td>图库筛选 chips + 搜索</td><td class="part">搜索待接</td></tr>
+        <tr><td>多选 / 批量</td><td>图库选择条 + 本次拍摄条 + 批量</td><td>拍摄条 + 批量条</td><td>本次拍摄列表 + 底部批量条</td><td class="part">文件多选已接，图库 / 拍摄列表待接</td></tr>
+        <tr><td>批量参数调整（白平衡 / 尺寸 / 色调 / 曝光补偿）</td><td>多选操作条 → 批量调整面板</td><td>批量条 + 参数 dock</td><td>批量条 + 参数面板</td><td class="part">曝光 / 色相 / 饱和度 / 缩小已接；白平衡待接</td></tr>
+        <tr><td>批量局部操作（人物识别 / 液化 / 修复）</td><td>多选操作条 → 对应工具</td><td>批量条 + 工具面板</td><td>批量条 + 工具面板</td><td class="part">按图执行、逐张可撤销</td></tr>
+        <tr><td>历史 / 撤销</td><td>历史页：当前 + 可前进步骤</td><td>dock 历史列表</td><td>历史页 + 顶栏撤销/重做</td><td class="part">列表 UI；撤销已存在</td></tr>
+        <tr><td>前后对比（按住）</td><td>画布底部「按住对比原图」</td><td>画布左下「按住对比」</td><td>画布左下「按住看原图」</td><td class="part">桌面已有，移动端待接</td></tr>
+
+        <tr class="group"><td colspan="5">编辑工具</td></tr>
+        <tr><td>移动 / 变换</td><td>工具栏移动</td><td>画布直接拖拽</td><td>画布双指缩放 / 拖动</td><td class="yes">已有</td></tr>
+        <tr><td>矩形 / 套索选区</td><td>工具栏选区</td><td>选区工具</td><td>选区 dock「矩形 / 套索」</td><td class="yes">已有</td></tr>
+        <tr><td>人物 / 天空选区</td><td>检查器人物检测</td><td>选区「人物 / 天空」</td><td>选区·人物 chip</td><td class="part">天空需模型</td></tr>
+        <tr><td>裁剪 / 旋转 / 透视</td><td>工具栏裁剪</td><td>工具行裁剪</td><td>工具条裁剪</td><td class="yes">裁剪已有，透视部分</td></tr>
+        <tr><td>修复 / 仿制</td><td>工具栏修复</td><td>工具行修复</td><td>工具条修复</td><td class="part">待接移动手势</td></tr>
+        <tr><td>画笔 / 蒙版笔刷</td><td>工具栏画笔</td><td>工具行画笔</td><td>工具条画笔</td><td class="yes">引擎已有</td></tr>
+        <tr><td>文字 / 形状</td><td>工具栏文字</td><td>工具行文字</td><td>工具条文字</td><td class="yes">已有</td></tr>
+        <tr><td>图层 / 调整图层</td><td>检查器「图层」</td><td>dock 图层列表</td><td>图层面板</td><td class="yes">已有</td></tr>
+        <tr><td>调整（光效 / 颜色 / 细节）</td><td>检查器分组</td><td>8 个双列滑杆</td><td>参数 chips + 单滑杆</td><td class="yes">已有</td></tr>
+        <tr><td>预设 / 滤镜</td><td>检查器预设 4 格</td><td>dock 预设行</td><td>滤镜工具</td><td class="yes">已有</td></tr>
+        <tr><td>直方图 / 示波器</td><td>检查器顶部</td><td>dock + 画布角标</td><td>调整 dock 折叠</td><td class="part">手机暂不常驻</td></tr>
+
+        <tr class="group"><td colspan="5">AI 功能（不设一级入口）</td></tr>
+        <tr><td>人脸 / 姿态 / 躯干检测</td><td>检查器建议 + 选区</td><td>dock 建议 + 选区</td><td>建议卡 + 选区·人物</td><td class="yes">已有</td></tr>
+        <tr><td>人物蒙版 / 抠图</td><td>选区 → 图层蒙版</td><td>「设为选区 / 生成蒙版」</td><td>「设为选区 / 生成蒙版」</td><td class="yes">已打通</td></tr>
+        <tr><td>人像精修（磨皮 / 肤色 / 眼睛）</td><td>检查器建议卡</td><td>dock 建议条</td><td>调整 dock 建议条</td><td class="part">近期</td></tr>
+        <tr><td>去路人</td><td>多选操作条 + 检查器</td><td>图库建议 + 选区</td><td>图库「有路人」建议</td><td class="no">需修复模型</td></tr>
+        <tr><td>换天空</td><td>检查器可执行</td><td>选区「天空」</td><td>选区「天空」</td><td class="no">需天空模型</td></tr>
+        <tr><td>证件照</td><td>检查器 / 导出预设</td><td>预设 + 导出</td><td>项目 / 导出</td><td class="no">组合能力</td></tr>
+        <tr><td>批量套用参数 / 操作</td><td>多选操作条</td><td>多选操作条</td><td>多选底部操作条</td><td class="part">首批参数批量已接；配方与局部操作待接</td></tr>
+
+        <tr class="group"><td colspan="5">相机与联机</td></tr>
+        <tr><td>本机相机</td><td>来源「本机摄像头」</td><td>相机 · 本机</td><td>相机 tab · 本机</td><td class="part">iOS 已有 / Android 待接</td></tr>
+        <tr><td>联机 Wi-Fi</td><td>来源「联机拍摄」</td><td>相机 · 联机</td><td>相机 · 联机</td><td class="part">拍摄已通，取景帧率待稳</td></tr>
+        <tr><td>联机 USB</td><td>来源「联机拍摄」</td><td>相机 · 联机</td><td>相机 · 联机</td><td class="no">未进统一契约</td></tr>
+        <tr><td>监看（直方图 / 斑马纹 / 峰值）</td><td>检查器顶部面板，可收起</td><td>右侧面板，可收起</td><td>面板内预览，可收起</td><td class="part">关闭不留空位；取决于取景流</td></tr>
+        <tr><td>机身处方（快门 / 光圈 / ISO / WB…）</td><td>检查器「曝光 / 机身」</td><td>右侧 4 列参数</td><td>2 × 4 参数网格</td><td class="part">camera.set 回读待修</td></tr>
+        <tr><td>S1 对焦 / 快门 / 计时</td><td>底部拍摄条</td><td>底部拍摄条</td><td>S1 / 快门 / 计时</td><td class="part">focus 待真机验收</td></tr>
+        <tr><td>拍摄建议</td><td>取景角标建议卡</td><td>取景角标建议卡</td><td>取景建议卡</td><td class="yes">已有</td></tr>
+        <tr><td>姿势参考</td><td>底部「姿势」</td><td>机身块「显示骨架」</td><td>取景页姿势开关</td><td class="yes">已有</td></tr>
+        <tr><td>无取景模式</td><td>主区仍是拍摄成果；只留一条状态</td><td>主区不变；取景块换成状态</td><td>主区不变；不画黑框</td><td class="part">状态机待补</td></tr>
+        <tr><td>拍后回传 / 最近取回</td><td>主区最近拍摄 + 拍摄条</td><td>主区最近拍摄 + 拍摄条</td><td>主区最近拍摄 + 已拍条</td><td class="yes">已有</td></tr>
+
+        <tr class="group"><td colspan="5">输出</td></tr>
+        <tr><td>导出 / 分享</td><td>顶栏 / 菜单</td><td>顶栏导出</td><td>编辑器「完成」</td><td class="yes">已有</td></tr>
+        <tr><td>打印 / 色彩配置</td><td>菜单</td><td>导出内</td><td>导出内</td><td class="part">移动端简化</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ================= BATCH MODEL ================= -->
+  <section class="panel" id="recipes">
+    <h2>批量处理：通用参数优先，AI 是可选操作</h2>
+    <p>批量处理不是 AI 专页：先选择一组照片，再选择要统一执行的参数或操作。白平衡、尺寸、色调、曝光补偿等属于通用参数；人物识别、液化、修复、蒙版等属于可选的局部操作。每张照片都保留自己的结果、进度和错误。</p>
+    <div class="flow">
+      <div class="flow-step"><small>1 · 选择</small><strong>一组照片</strong><p>来自本次拍摄、图库或项目；支持多选、全选、取消和按筛选结果选择。</p></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step"><small>2 · 通用参数</small><strong>白平衡 / 尺寸 / 色调 / 曝光补偿</strong><p>同一组参数应用到每张照片，可预览并在执行前修改。</p></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step"><small>3 · 可选操作</small><strong>人物识别 / 液化 / 修复 / 蒙版</strong><p>模型或工具按照片单独运行；不能把第一张照片的像素蒙版直接复制给其他照片。</p></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step"><small>4 · 执行</small><strong>进度 / 取消 / 失败列表</strong><p>支持后台执行、暂停或取消；失败的照片单独报告，不影响其他照片完成。</p></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step"><small>5 · 复用</small><strong>预设 / 配方 / 历史</strong><p>通用参数可以保存为预设；参数 + 局部操作可以保存为配方，并在历史中整体撤销或逐张查看。</p></div>
+    </div>
+    <div class="status-legend">
+      <span><i style="background:var(--green)"></i>已具备基础：调整、选区、人物蒙版、导出</span>
+      <span><i style="background:var(--orange)"></i>首批已接：文件多选、曝光 / 色相 / 饱和度 / 按比例缩小、生成副本；预览 / 白平衡 / 项目撤销待接</span>
+      <span><i style="background:#b0b0b6"></i>按图执行：液化、修复、去路人、换天空等局部操作</span>
+    </div>
+    <p style="margin-top:14px;font-size:11px;color:var(--muted);line-height:1.7">边界：批量参数调整不依赖 AI；AI 只是可选的操作类型。所有批量动作都需要预览、进度、取消、失败反馈和可撤销历史；模型不可用时只禁用对应操作，不影响白平衡、尺寸、色调等普通参数调整。</p>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js?v=20261206-batch"></script>
+</body>
+</html>
