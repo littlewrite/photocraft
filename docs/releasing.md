@@ -141,8 +141,12 @@ in `ci.yml`. Build option: `docs/development.md` › Fonts.
 
 ### macOS
 
-`packaging/macos/package.sh` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` with
-`MACOSX_DEPLOYMENT_TARGET=11.0`, joins them with `lipo`, and assembles `PhotoCraft.app`:
+`packaging/macos/package.sh` builds `aarch64-apple-darwin` with
+`MACOSX_DEPLOYMENT_TARGET=11.0` and assembles `PhotoCraft.app`; `--arch x86_64` builds Intel-only.
+`--arch universal` joins both with `lipo`, but it is opt-in: it needs the x86_64 rustup target and
+roughly doubles build time and artifact size — arm64 is the build we test. The shared release
+workflow passes `--arch universal` explicitly, so stable releases still ship universal. What the
+script produces:
 
 - `Info.plist` is generated from `Info.plist.in`. The bundle id is `ai.storyteller.photocraft`.
   The plist sets `LSMinimumSystemVersion` 11.0, `NSHighResolutionCapable`, and document types:
@@ -162,14 +166,14 @@ in `ci.yml`. Build option: `docs/development.md` › Fonts.
   droplet scripts can run without installing the separate CLI download. The scripts prefer
   `PHOTOCRAFT_CLI` when set, then the bundled CLI in `/Applications` or `~/Applications`, then
   `photocraft-cli` on `PATH`. Finder drag-and-drop onto droplets still requires an app wrapper.
-  The universal standalone `photocraft-cli` is signed with the same Developer ID, the hardened
+  The standalone `photocraft-cli` (same arch as the build) is signed with the same Developer ID, the hardened
   runtime and a secure timestamp (identifier `ai.storyteller.photocraft-cli`), zipped, and the zip
   is sent to `notarytool`. Only `.app`, `.dmg` and `.pkg` can hold a stapled ticket, not a bare
   Mach-O, so Gatekeeper looks the CLI's ticket up online the first time a downloaded
   (quarantined) copy runs. Offline, that first run can be refused until the Mac is online again.
 - **Verification:** `packaging/macos/verify.sh` checks the artifacts as users download them. It
-  unpacks the CLI zip and requires, for the binary inside, `codesign --verify --strict`, both
-  architectures, the hardened runtime flag, a `Developer ID Application` authority from
+  unpacks the CLI zip and requires, for the binary inside, `codesign --verify --strict`, the
+  architecture(s) `--arch` selects, the hardened runtime flag, a `Developer ID Application` authority from
   `APPLE_TEAM_ID`, a timestamp, and `spctl --assess --type install` reporting
   `source=Notarized Developer ID` (the same online lookup Gatekeeper does). For the DMG it runs
   `codesign --verify`, `stapler validate` and `spctl --type open`. The release workflow runs it
@@ -181,8 +185,9 @@ Locally, without certificates, the script signs ad-hoc (`codesign -s -`) and ski
 That's enough to check the bundle and the DMG on your own Mac:
 
 ```sh
-packaging/macos/package.sh                    # universal; needs both rustup targets
-packaging/macos/package.sh --arch aarch64     # quicker, host-only
+packaging/macos/package.sh                     # aarch64 (the default)
+packaging/macos/package.sh --arch universal    # Apple silicon + Intel; needs both rustup targets
+packaging/macos/package.sh --arch x86_64       # Intel-only
 open dist/release/photocraft-*-macos-*.dmg
 ```
 
