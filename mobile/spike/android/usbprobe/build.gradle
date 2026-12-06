@@ -1,0 +1,29 @@
+// A dev-only carrier for the camera transport: no Swift, no engine, a few MB, so a
+// reinstall on a slow adb TLS link takes seconds while the USB sequence is iterated.
+// The camera sources are shared with :app; there is one copy of the code.
+plugins {
+    id 'com.android.application' version '9.0.1'
+}
+
+android {
+    namespace = 'dev.photocraft.usbprobe'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'dev.photocraft.usbprobe'
+        minSdk = 23
+        targetSdk = 36
+        versionCode = 1
+        versionName = '0.1'
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets.main {
+        kotlin.srcDir '../app/src/main/kotlin/dev/photocraft/mobile/camera'
+        res.srcDirs = ['../app/src/main/res']
+    }
+}

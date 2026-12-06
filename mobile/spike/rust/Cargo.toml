@@ -1,0 +1,20 @@
+[package]
+name = "photocraft-mobile-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+pollster = "0.4"
+raw-window-handle = "0.6.2"
+wgpu = { version = "30", default-features = false, features = ["std", "wgsl"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "gles", "vulkan"] }
+android_logger = "0.15"
+log = "0.4"
+
+[workspace]
