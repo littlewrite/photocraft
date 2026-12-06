@@ -29,6 +29,14 @@ fn lists_ids_names_kinds_and_nesting_top_down() {
     assert_eq!(layers[0]["bounds"], layers[0]["children"][0]["bounds"], "a group spans its children");
     assert_eq!((layers[1]["id"].as_u64(), layers[1]["name"].as_str(), layers[1]["visible"].as_bool()), (Some(bg), Some("Background"), Some(false)));
     assert!(layers[1].get("children").is_none());
+    // The row carries the properties a layer panel draws: opacity, blend key and lock.
+    s.execute("layer.setProps", json!({"layer": inner, "opacity": 0.4, "blend": "Multiply", "locked": true})).unwrap();
+    let r = s.execute("layer.list", json!({"flat": true})).unwrap();
+    let inner_row = r["layers"].as_array().unwrap().iter().find(|l| l["id"] == inner).unwrap().clone();
+    let opacity = inner_row["opacity"].as_f64().unwrap();
+    assert!((opacity - 0.4).abs() < 1e-3, "{opacity} {r}");
+    assert_eq!(inner_row["blend"], "multiply", "{r}");
+    assert_eq!(inner_row["locked"], true, "{r}");
     assert_eq!(r["activeLayer"], inner);
     // Flat: one row per layer, with its depth and parent group.
     let r = s.execute("layer.list", json!({"flat": true})).unwrap();

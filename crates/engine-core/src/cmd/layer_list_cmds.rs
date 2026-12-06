@@ -18,7 +18,8 @@ fn has_doc(s: &Session) -> std::result::Result<(), String> {
     s.active().map(|_| ()).ok_or_else(|| "no document open".into())
 }
 
-/// One layer's row: what an agent needs to pick a layer to work on.
+/// One layer's row: what an agent needs to pick a layer to work on, and what
+/// a layer panel needs to draw its controls without a second query.
 fn row(l: &Layer, selected: &[LayerId], active: Option<LayerId>) -> Value {
     let bounds = crate::layer_multi_cmds::layer_bounds(l).map(|r| [r.x0, r.y0, r.width() as i32, r.height() as i32]);
     json!({
@@ -26,6 +27,9 @@ fn row(l: &Layer, selected: &[LayerId], active: Option<LayerId>) -> Value {
         "name": l.name,
         "kind": l.content.kind_name(),
         "visible": l.visible,
+        "opacity": l.opacity,
+        "blend": l.blend.key(),
+        "locked": l.locks.all,
         "bounds": bounds,
         "selected": selected.contains(&l.id),
         "active": active == Some(l.id),
