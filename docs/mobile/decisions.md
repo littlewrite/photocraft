@@ -19,6 +19,8 @@ next.
 | ADR-009 | 2026-12-04 | accepted | Ship the Rust engine and the Swift UI as two libraries, with the Swift library linking the Rust one. |
 | ADR-010 | 2026-12-04 | accepted | Navigation uses a downscaled proxy above the mobile resolution threshold; full-resolution tiles are composited only near 100% and for export. |
 | ADR-011 | 2026-12-04 | accepted | The document lives only in the engine. SwiftUI holds view state and opaque ids, never pixels, masks or the document model. |
+| ADR-012 | 2026-12-04 | accepted | Transform commits once, not on every slider tick. |
+| ADR-013 | 2026-12-09 | accepted | All three mobile platforms compile the same shared SwiftUI source; Harmony product UI moves onto CrossSwift, replacing the hand-written ArkUI. The probe/spike stays a test harness and never enters the product. |
 
 ## ADR-001: Native iOS, CrossSwift Android/Harmony
 
@@ -217,3 +219,34 @@ panel shows the numeric values. A gesture implementation must first add an
 engine-side cheap preview or render the layer transform in the compositor
 without touching layer pixels. The same rule applies to any future crop,
 perspective or warp control that resamples pixels (rule 48).
+
+## ADR-013: One shared SwiftUI source on all three mobile platforms
+
+**Context.** ADR-001 chose Apple SwiftUI on iOS and CrossSwift on Android/Harmony,
+and shared the SwiftUI *source* across all three. Android follows that path. The
+Harmony product was implemented instead as a separate hand-written ArkUI page
+(`mobile/harmony/.../Index.ets`), because at the time the CrossSwift Harmony host
+had no XComponent surface bridge (P-004). That made Harmony a third UI
+implementation: behavior changes had to be applied twice and drifted (for
+example the "fake clickable" adjustment regression). The XComponent/
+`OH_NativeWindow` bridge, real engine pixels, the file bridge and migrated
+panels are now proven in `crossswift/Examples/HarmonyRuntimeProbe`.
+
+**Decision.** All three mobile platforms compile the same SwiftUI source in
+`mobile/Sources/PhotoCraftMobile` (EditorDock / EditorChrome / PanelChrome /
+DesktopToolPanel / DetailAdjustPanel and the shared views). iOS compiles it with
+Apple's SwiftUI; Android and Harmony compile it with CrossSwift. The Harmony
+product UI is migrated onto this path and the hand-written ArkUI page is
+retired. The canvas stays a native surface owned by the engine, attached to the
+SwiftUI tree through the `nativeSurface` semantic node — CrossSwift is never in
+the per-frame render path. Platform services stay behind the C ABI with per-OS
+adapters. `Examples/HarmonyRuntimeProbe` and all spikes remain test/demo
+harnesses; no probe, spike or demo code is shipped in the product.
+
+**Consequences.** The shared code must stay inside the CrossSwift-supported
+SwiftUI subset (ADR-001). Platform leaves (picker, camera, canvas buffer) use
+`#if os(...)` or a C-ABI-backed leaf view. Capability gaps found during the
+migration are fixed in CrossSwift itself, not worked around with another
+product-side UI copy. iOS remains the behavioral reference. This supersedes the
+Harmony product portion of ADR-001 and closes P-004; iOS continuing on Apple's
+SwiftUI is unchanged.

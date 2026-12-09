@@ -6,9 +6,13 @@
 engine behind a C ABI, a native GPU surface owned by the engine, and one UI
 language across Android and Harmony — are proven on the three canvas surfaces:
 the same `pc_engine_*` calls drive an `ANativeWindow`, a `CAMetalLayer`, and an
-`OHNativeWindow`. The Harmony result uses a native ArkUI XComponent host; the
-CrossSwift `SwiftUIHarmony` host is still unproven, and G1/G2 platform leaves
-(Chinese IME and full Rust debug symbols) remain open. The AI mask now passes
+`OHNativeWindow`. The Harmony feasibility run used a native ArkUI XComponent host; since then the
+CrossSwift `SwiftUIHarmony` host has been proven in the HarmonyRuntimeProbe: a
+SwiftUI tree owns an XComponent `nativeSurface`, the real PhotoCraft engine
+presents wgpu pixels into it, and the file bridge imports a picked photo through
+`pc_engine_import_fd` (see editor-interaction.md, 第十六/十七刀). The product
+Harmony UI is now being migrated onto that shared SwiftUI path. G1/G2 platform
+leaves (Chinese IME and full Rust debug symbols) remain open. The AI mask now passes
 on both hosts: a real ML Kit mask and a real iPhone Vision mask each reach a
 layer mask and composite through the engine.
 

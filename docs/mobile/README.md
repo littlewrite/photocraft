@@ -5,7 +5,7 @@
 **Current gate:** G7 — mobile product shell, with the [v4.1 product prototype](prototypes/product/README.md) now awaiting review (2026-12-07; implementation acceptance remains separate). iOS and Android share the Rust engine and Swift editor panels. General batch processing has an initial export-copy implementation ([S36](spikes/S36-general-batch.md)); the adaptive editor workspace uses current window bounds with an initial Android hinge-safe region ([S37](spikes/S37-adaptive-workspace.md)). Gallery, capture-results navigation, history/compare and complete batch workflows remain open. Earlier vertical slices and hardware evidence are retained in the spike records; current rotation/pinch performance and real foldable behavior still need hardware acceptance.
 **Owner:** TBD
 
-> 中文摘要：iOS 用 Apple 原生 SwiftUI，Android/Harmony 用 CrossSwift；Rust engine 通过 C ABI 暴露命令、事件、job 和渲染；画布走原生 surface；平台服务和 AI 仍然是每 OS 的薄插件；桌面 egui/craft 不动。Android 与 iOS 竖切均已跑通（真文档、编辑、撤销），接下来补平台能力，Harmony 最后。
+> 中文摘要：三端共用同一份 SwiftUI 源码（mobile/Sources/PhotoCraftMobile）；iOS 用 Apple 原生 SwiftUI 编译，Android/Harmony 用 CrossSwift 编译；Rust engine 通过 C ABI 暴露命令、事件、job 和渲染；画布走原生 surface，经 nativeSurface 语义节点挂到 SwiftUI 树，CrossSwift 不在逐帧渲染路径；平台服务和 AI 仍然是每 OS 的薄插件；桌面 egui/craft 不动。Harmony 产品 UI 正在从手写 ArkUI 迁到这条共享路径（ADR-013，P-004 已关闭）；probe/spike 只作验证，不进产品。
 
 This directory is the source of truth for the mobile program. If a task, rule,
 measurement or pitfall disagrees with an older chat or design note, the files
@@ -71,8 +71,12 @@ Measured or checked on 2026-12-04:
   fork path.
 - CrossSwift Android exposes `AndroidNativeSurface` with raw window, resize,
   destroy and vsync callbacks (`Sources/SwiftUIAndroid/AndroidHost.swift`).
-- CrossSwift Harmony hosts an ArkUI tree and does not yet expose an XComponent /
-  `OH_NativeWindow` surface callback. The canvas bridge is custom work.
+- CrossSwift Harmony hosts an ArkUI tree. The XComponent / `OH_NativeWindow`
+  surface bridge is now proven in `crossswift/Examples/HarmonyRuntimeProbe`
+  (`canvas_slice.cpp`): a SwiftUI `nativeSurface` node owns an XComponent and the
+  real engine presents into it. The product Harmony UI is migrating onto this
+  shared SwiftUI path; the legacy hand-written ArkUI in `mobile/harmony` is the
+  implementation being replaced, not a constraint on CrossSwift.
 - wgpu 30's GLES backend has an `Rwh::OhosNdk` path; Vulkan on OHOS still needs
   device verification.
 - PhotoCraft's engine already has a command seam:
@@ -90,7 +94,8 @@ records large-photo preview timings and the remaining editor stalls.
 
 The decision log is [decisions.md](decisions.md). The short version:
 
-1. iOS uses native SwiftUI; Android/Harmony use CrossSwift.
+1. All three platforms compile one shared SwiftUI source: iOS with Apple's
+   SwiftUI, Android/Harmony with CrossSwift (ADR-013).
 2. Desktop stays on egui/craft.
 3. The engine contract is a narrow C ABI with commands, events and jobs.
 4. The canvas is a native surface owned by the engine, not a SwiftUI image.

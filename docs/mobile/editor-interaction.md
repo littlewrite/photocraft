@@ -85,19 +85,83 @@ gesture:    panZoom | cropRect | moveLayer | selectionDraw
 
 | 分组 | 子项 | 当前实现 |
 |---|---|---|
-| 编辑 | 裁剪、旋转、矫正、透视 | 裁剪（含 7 个比例预设）、旋转（变换里的旋转/翻转/缩放）已接；矫正/透视未接 |
+| 编辑 | 裁剪、旋转、矫正、透视 | 裁剪（含 7 个比例预设）、旋转（变换里的旋转/翻转/缩放）、透视（`image.perspectiveCrop`，见 4.3）已接；矫正未接 |
 | 选区 | 智能（人脸、姿态、躯干、人物）、矩形、套索 | 智能识别与“设为选区/用作选区/生成蒙版”、矩形/套索拖拽、羽化、反选/全选已接；画笔/橡皮选区未接 |
-| 滤镜 | 原图、暖阳、冷调、青橙、漂白、褪色、夜戏、黑白、冲印 | 已接（内置 Color Lookup，创建可再编辑的调整图层） |
-| 调色 | 光效、色彩、细节、光线矫正 | 光效（亮度/对比度/曝光/补光）、色彩（色相/饱和度/明度/鲜艳度/色温/色调）、光线矫正（自动色调/自动对比度/自动颜色）已接；细节未接 |
-| 消除 | 基础、自动、修补 | 未接 |
+| 滤镜 | 原图、暖阳、冷调、青橙、漂白、褪色、夜戏、黑白、冲印；智能滤镜库 | 预设已接（内置 Color Lookup 调整图层）；智能滤镜库（引擎全部 31 种 `filter.*`，见 4.3/4.4）已接 |
+| 调色 | 光效、色彩、细节、光线矫正 | 光效（亮度/对比度/曝光/补光）、色彩（色相/饱和度/明度/鲜艳度/色温/色调）、光线矫正（自动色调/自动对比度/自动颜色）、细节（11 种桌面调整层，见 4.2）、一次性校正（去色/均衡/阴影高光/替换颜色/匹配颜色，见 4.5）已接 |
+| 消除 | 基础、自动、修补 | 自动（内容识别填充 `edit.contentAwareFill`，需先有选区，见 4.3）已接；基础/修补未接 |
 | 文字 | 文字输入与图层 | 已接（内嵌参数面） |
 | 涂鸦 | 手动、一键 | 未接 |
-| 贴纸 / 边框 / 马赛克 | — | 未接 |
+| 马赛克 | — | 已接（一级组直达滤镜库的像素化族，见 4.4） |
+| 贴纸 / 边框 / 涂鸦 | — | 未接（贴纸无引擎命令；边框是设计画板语义；涂鸦需画布涂抹手势，见 4.4） |
 
 - 未接的项在行内显示为灰色不可点，不伪造结果；接入后按同一行位替换。
+- 一级工具坞里凡已接的组必须可点并直达对应参数面：滤镜组直达智能滤镜库（`selectGroup(.filter)`），马赛克组直达像素化族。宿主按本端实际可用的功能传 `extraAvailable`；共享 Demo 已接入智能滤镜库，因此滤镜组须显式放行（`extraAvailable: [.filter]`），不得灰显——否则与本节“滤镜已接”的契约冲突。
 - `图层` 已在顶栏；脚位只给 ✕。
 - `移动` 不作为 tab：选中图层后在图层面板里点“移动”，或后续改成画布直接拖动（待定）。
 - `选区` 是一级工具（作用域），不并入调色；蒙版是图层的持久作用域，选区面板里的“生成蒙版”即把人物变成当前图层的蒙版；消除·自动未接。
+
+### 4.2 调色·细节：桌面调整层
+
+“细节”分类承载桌面 `Image › Adjustments` 里已有引擎实现、但此前移动端未接的 11 种调整层。每一种都是一个可再编辑、可撤销的调整图层，走 `layer.newAdjustmentLayer.<kind>` 创建、`layer.setAdjustment` 更新，与光效/色彩共用同一套共享逻辑：首次改动建层、一次拖动共用一个 coalesce 键、重置只改已有层、有选区时以选区为蒙版并保留它。按参数形态分三组，参数面沿用 `PanelTile` / `PanelSliderRow` / `PanelTab`，不另写样式：
+
+| 组 | 调整层（kind） | 参数面 | 引擎参数 |
+|---|---|---|---|
+| 一键 | 反相 `invert` | 单个瓦片，点一次建一层 | `{}` |
+| 单值 | 阈值 `threshold`、色调分离 `posterize` | 单滑杆 + 图标条 | `level` 1–255 / `levels` 2–255 |
+| 多通道 | 黑白 `blackWhite`、可选颜色 `selectiveColor`、通道混合器 `channelMixer` | 通道行（每条一个滑杆 + 还原） | 见 `adjust_params.rs` / `adjust_cmds.rs` |
+| 预设 | 照片滤镜 `photoFilter`、渐变映射 `gradientMap`、颜色查找 `colorLookup` | 预设瓦片（选一个建/改同一层） | `filter` / `lut` / `stops` |
+| 曲线 | 色阶 `levels`、曲线 `curves` | 曲线/色阶编辑面（待定，见下） | `points` / 通道对象 |
+
+未纳入调整层批次：`replaceColor`、`matchColor`、`hdrToning`、`desaturate`、`equalize`、`shadowsHighlights` —— 桌面这些要么有专门对话框、要么属于一次性校正。其中 `desaturate`/`equalize` 已在 4.3 作为一次性校正接入，`shadowsHighlights`/`replaceColor`/`matchColor` 在 4.5 补齐；`hdrToning` 因会扁平化整个图像且仅 16-bit/RGB 可用，不作为移动端一键项。它们都不是 `layer.newAdjustmentLayer.<kind>` 调整层，不显示为可点的调整层项，不伪造结果。
+
+**待定决策（不自行假设）：** 色阶与曲线的桌面交互是可拖控制点/直方图编辑面，共享 SwiftUI 目前只有滑杆与瓦片两种原语。本批先把 `levels` / `curves` 作为“预设曲线”瓦片接入（原图 + 若干内置 S 曲线），完整控制点编辑面留到有专门控件设计时再做；这不改变它们创建的是真实、可再编辑的调整图层。
+
+### 4.3 桌面功能第二批：智能滤镜 / 一次性校正 / 消除 / 透视
+
+本批把桌面端四类已有引擎真实现、但移动端此前灰显的功能接入共享 SwiftUI。它们共用一个数据驱动的 `DesktopToolPanel`，按一级工具分类进入，仍是一次一个工具、✕ 放弃、✓ 完成、参数面只覆盖画布的既有规则。四类的历史语义不同，面板内按组分别写清，不混用。
+
+| 一级工具 / 子项 | 引擎命令链 | 历史语义 | 参数面 |
+|---|---|---|---|
+| 滤镜 · 智能滤镜库（高斯模糊 / USM 锐化 / 马赛克 / 扭曲 / findEdges 等） | `filter.convertForSmartFilters` → `filter.<kind>` 加滤镜 → `layer.smartFilter.setParams` 改参数 | 首次进入把当前像素层转成智能对象；每个滤镜一层内可再编辑，改参数用 setParams 不叠加、一次拖动一个撤销步；关闭保留 | 滤镜瓦片 + 每个滤镜的滑杆（半径/强度/cellSize/角度等），沿用 `PanelTile`/`PanelSliderRow` |
+| 调色 · 一次性校正（去色 / 均衡） | `image.adjustments.desaturate` / `image.adjustments.equalize` | 作用于当前像素层，点一次一步可撤销 | 一键瓦片，与光线矫正同构 |
+| 消除 · 自动 | `edit.contentAwareFill {"sampling":"auto","output":"new"}` | 需先有选区；一步可撤销，输出到新层保留原图 | 一句手势说明 + “生成蒙版/选区”入口；无选区时显示原因、不伪造 |
+| 编辑 · 透视 | `image.perspectiveCrop {"corners":[[x,y]×4],"width","height"}` | 四角拖出梯形 → 一步矫正为新画布 | 四角交互（在画面上拖点）+ 输出尺寸读数 |
+
+**为什么不把智能滤镜做成 destructive 滤镜**：`filter.*` 直接改像素、coalesce 只合并历史不回退，连续拖动会把马赛克等效果逐次叠加（越拖越糊）。桌面端对这类滤镜的正解是智能滤镜——引擎 `filter.convertForSmartFilters` + `layer.smartFilter.setParams` 让参数从原始像素重算。本批据此走智能滤镜路径，不用 destructive 直改。
+
+**未纳入本批**：消除的“基础/修补”（画笔式，需画布涂抹交互）、涂鸦、贴纸、边框，仍灰显；透视的完整四角手势若共享画布原语不足，先用固定的居中梯形预设接入真实 `image.perspectiveCrop`，完整拖角列为待定决策。
+
+**待定决策（不自行假设）：** 智能滤镜的“滤镜栈”（增删/排序/显隐多个滤镜）桌面是专门面板；本批一次只保留一个智能滤镜（再次选滤镜用 setParams 改当前一个），滤镜栈管理另行排期。
+
+### 4.4 桌面功能第三批：滤镜库扩至全部内置滤镜 + 马赛克入口
+
+本批把智能滤镜库从 5 种扩到引擎全部 31 种真实现 `filter.*`，并把原灰显的“马赛克”一级组接到滤镜库的像素化族。仍走 4.3 已验证的智能滤镜路径（`convertForSmartFilters` → `filter.*` → `setParams`），不改历史语义。
+
+| 位置 | 命令 | 历史/预览语义 | 参数面 |
+|---|---|---|---|
+| 滤镜 · 智能滤镜库（31 种） | 引擎 `filters.rs` 全部 `filter_cmd!`：模糊 8 / 锐化 5 / 杂色 4 / 像素化 1 / 风格化 3 / 扭曲 6 / 其它 4 | 与 4.3 相同：一层内一个可再编辑智能滤镜，改参数不叠加、一次拖动一个撤销步 | 数值参数用滑杆；枚举参数（`mode` / `size` / `distribution` / `quality` / `type` / `method` / `preserve` 等）用横向选项瓦片；布尔用开关 |
+| 马赛克（一级组） | 进入后直达滤镜库的像素化族 | 同上 | 复用滤镜库参数面 |
+
+**分族与数量**：模糊（高斯/平均/模糊/进一步模糊/方框/运动/径向/表面）、锐化（锐化/进一步/锐化边缘/USM/智能）、杂色（去斑点/添加杂色/中间值/蒙尘划痕）、像素化（马赛克）、风格化（浮雕/查找边缘/曝光过度）、扭曲（旋转扭曲/挤压/球面化/波浪/波纹/极坐标）、其它（高反差保留/最小值/最大值/位移）。
+
+**为什么不接贴纸/边框/涂鸦/消除基础**：贴纸无引擎命令；`layer.frame.*` 是设计画板（x/y/width/height）而非照片边框装饰；涂鸦与消除基础/修补依赖 `paint.*` 画笔系统的连续笔画坐标流，共享 SwiftUI 目前无画布涂抹原语，需另立手势设计，列为待定决策。
+
+**待定决策（不自行假设）：** 31 种滤镜以平铺瓦片按族分节展示，不做折叠层级（共享原语无 accordion）；完整四角拖角手势、画布涂抹画笔、滤镜栈管理仍另行排期。
+
+### 4.5 桌面功能第四批：一次性校正补齐（阴影高光 / 替换颜色 / 匹配颜色）
+
+本批把 4.3 只接了去色/均衡的“一次性校正”组补齐到桌面 `Image › Adjustments` 里可安全一键的另外三项。三项与去色/均衡同构：作用于当前像素层，点一次一步可撤销，走 `image.adjustments.*`，共用 4.3 的一次性校正瓦片与 `applyCorrection` 逻辑，不新增交互原语、不改历史语义。参数用引擎测试已验证的典型值，不做完整对话框（桌面这三项是专门对话框，完整参数面列为待定决策）。
+
+| 子项 | 引擎命令与参数 | 历史语义 | 参数面 |
+|---|---|---|---|
+| 阴影/高光 | `image.adjustments.shadowsHighlights {"shadowAmount":80,"blackClip":0,"whiteClip":0}` | 当前像素层，一步可撤销，尊重选区 | 一键瓦片 |
+| 替换颜色 | `image.adjustments.replaceColor {"color":"#4d66cc","fuzziness":200,"hue":90,"saturation":30}` | 同上 | 一键瓦片 |
+| 匹配颜色 | `image.adjustments.matchColor {"neutralize":true,"intensity":50}` | 同上；无需第二个文档的中性化预设 | 一键瓦片 |
+
+**为什么三项能一键、hdrToning 不能**：三项在 8-bit/RGB 的普通文档上以默认/典型参数就有可见效果，且一步可撤销（`adjust_cmds/tests.rs::destructive_adjustments_all_depths_and_modes_one_undo_step` 已覆盖），适合复用现有瓦片。`hdrToning` 会扁平化整个图像（合并所有图层，`hdr_toning_flattens` 已验证）、且仅 16-bit/RGB 可用（CMYK/Lab 被拒，`is_enabled` 在无文档时为假），一键会破坏图层结构，故不接为移动端一键项。
+
+**未纳入本批**：三项的完整对话框参数面（阴影半径/色调、替换颜色的 Lab 范围与取样点、匹配颜色的源文档/图层选择）、逐参数滑杆编辑，列为待定决策；不伪造参数控件。
 
 ## 5. 组件与命名
 
@@ -112,17 +176,62 @@ gesture:    panZoom | cropRect | moveLayer | selectionDraw
   - 产品代码不出现 `Spike` 字样（见 “产品毕业”）。
 - 所有图标使用自有资源，不依赖 SF Symbols 名称在跨端可用。
 
-## 6. CrossSwift 可行性（后续关卡，不是现在）
+## 6. CrossSwift 可行性（鸿蒙迁移最小切片已验证）
 
 - iOS（原生 SwiftUI）：一级工具条、二级胶囊、参数面、预设网格、滑块数值/还原、按住对比，全部是标准能力，无阻塞。
-- Android / 鸿蒙：基础控件已验证（gallery 可跑）；需要专门验证的点：
+- Android：共享 SwiftUI 经 CrossSwift 转 Compose 已端到端验证（见变更记录第五/六刀）；基础控件、图标白名单、交互均可用。
+- 鸿蒙：**最小垂直切片已在 6.1 模拟器跑通**（2026-12-09，见变更记录第十四刀）。证明三件事：
+  1. 一份只用 `SwiftUIRuntime` 原语写的 SwiftUI 视图，经 `HarmonyRuntimeProbe` 的 `Renderer` + `HarmonyBackend` 能在 ArkTS 页渲染出真实节点树（Text + Button）；
+  2. 视图里的 `nativeSurface` 语义节点被 ArkTS 宿主定位成一个有正确尺寸/标识的画布节点（`id=swift-native-surface-1`，260vp 高）；
+  3. SwiftUI 按钮交互（`@State` revision 递增）经 ArkUI 事件回传 → Swift renderer → 树重绘 → 画布节点属性（颜色/rev）变化，全链路通，点三次 revision 0→3、颜色蓝→绿→黄→红循环正确。
+  - **真实像素也已验证**（2026-12-09 续）：把 ArkUI 背景色模拟换成真正的 `XComponent`（`libraryname: 'swiftprobe'`）+ `canvas_slice.cpp` 的 `OH_NativeWindow` → `RequestBuffer` → `OH_NativeBuffer_FromNativeWindowBuffer` → `MapAndGetConfig` → 填 RGBA → `FlushBuffer` 全链。点按钮 revision 0→1，画布从蓝底斜纹变绿底斜纹（斜纹证明是 buffer 像素而非背景色）。至此"SwiftUI 能拥有并驱动画真实像素的 XComponent"端到端成立。
+  - **引擎本体接入也已验证**（2026-12-09 再续）：用 `CROSS_PROBE_ENGINE=1` 把 PhotoCraft 的 52MB FFI（`pc_engine_*` C ABI）链进 `libswiftprobe.so`，在 XComponent 回调里 `pc_engine_attach/create/clear`，SwiftUI revision 通过 `canvasPaint` 调 `pc_engine_clear` 由引擎 wgpu 真实渲染。实测点按钮 rev 0→1→2，画布红→绿→蓝循环（全部是引擎 wgpu clear+present 的像素）。**关键坑**：`pc_engine_clear` 内部已 `queue.present(frame)`，不要再调 `pc_engine_present()`（它需要 active document，无 document 时返回错误并覆盖回默认色）——这是起初"引擎调用全成功但画布不变蓝"的根因。
+  - **性能实测（回答"渲染层用 CrossSwift 是否有性能损失"）**：引擎 `clear+present`（命令→像素热路径）单次 **1.4–3.6 ms**（6 次采样，均值约 2.7ms，鸿蒙 6.1 模拟器软件 GPU）。计时器只包裹 `pc_engine_clear` 本身——这段时间内 **CrossSwift 完全不参与**，是纯 native wgpu C ABI。架构结论：**图片渲染层从未走 CrossSwift**；CrossSwift 只负责 UI 控件树和 `nativeSurface` 节点定位，像素始终由引擎直接画到 `OHNativeWindow`。所以不存在"渲染走 CrossSwift 的性能损失"；CrossSwift 引入的仅是 UI 状态变化时的一次性树 diff（交互时毫秒级、非每帧），画布像素不经 CrossSwift 序列化。
+  - **文件桥接已补齐**（2026-12-09 续）：之前 `pc_engine_import_path('/data/local/tmp/...')` 返回 -2 是沙箱路径权限问题，不是画布问题。现在 probe 走 `picker.DocumentViewPicker` / `photoAccessHelper.PhotoViewPicker` → `fileIo.open(uri)` → `engineImportFd(fd)` → `pc_engine_import_fd` → `pc_engine_present`，并补一条 **SwiftUI → ArkTS 平台服务反向通道**：SwiftUI 按钮调 C ABI `arkts_platform_open_file()` / `arkts_platform_open_photo()`，native 回调 ArkTS 注册的 picker handler，选择完成后 fd 回传引擎。真实图片能作为活动文档显示在 CrossSwift 拥有的 XComponent 画布里；这是后续逐面板迁移的前提（打开照片后才有可编辑文档）。
+  - **第一个面板已迁并跑通**（2026-12-09 续，见第十八刀）：`历史`面板由 SwiftUI 视图渲染（标题、真实历史行、当前步 ✓、刷新按钮、点击跳转）， ArkTS 只做适配：`engineHistory` 取真实 JSON、`swiftUpdateHistory` 把标签推回 SwiftUI、`engineExecute('history.selectState')` 跳转。导入图片后面板显示 `✓ 1 Open`，点击无崩溃。这证明"ArkUI 面板 → SwiftUI 面板"的迁移不是只画静态壳，而是接真实引擎数据与命令。
+- 双实现分叉的定性：不是 CrossSwift 能力死路，是历史选择固化成的技术债（当年 `conclusion.md` 记 "Harmony UI host unproven"、pitfalls P-004 缺少 XComponent GPU surface，画布只能原生，UI 顺手原生）。`SwiftUIHarmony` 后端一直存在（HarmonyBackend + CrossSwiftUIHost.ets），工作区未提交草稿正在补 XComponent 桥。代码量可控（适配层约 500–1000 行），成本在端到端验证与双端回归，不在写代码。
+- 迁移决策：先切片（已做，通过）→ 再逐面板迁；画布 native 绘制是下一关。维持双实现则继续以 iOS 共享 SwiftUI 为参照逐项对齐 ArkUI。
+- 需要专门验证的点（全量迁移前）：
   1. 横向工具条嵌在纵向滚动参数面里的嵌套滚动；
   2. 参数面高度/拖拽收起（sheet detent 或等价实现）；
   3. 滑块数值标签与单条还原的命中区域；
   4. 覆盖层 z-order 与点击穿透（历史问题）；
   5. 大量缩略图时的滚动性能；
-  6. 图标资源（不依赖系统符号表）。
+  6. 图标资源（已由 CrossSwift 符号白名单 406 个覆盖）。
 - 约束：共享视图只用保守的 SwiftUI 原语（HStack/ScrollView/Slider/Overlay/GeometryReader），不用平台专属 API。
+
+### 6.1 迁移到 CrossSwift 后仍需补齐的能力（差距清单）
+
+画布桥（本节已验证）不是主要成本，下面是全量迁移真正要做的：
+
+1. **引擎接入（PhotoCraft 侧适配，非 CrossSwift 缺陷）**：把 `editor_surface.cpp` 的 attach/create/present 接到 `nativeSurface` 节点的 `XComponent`。引擎本体与 C ABI 不变。
+2. **平台服务桥**：文件选择 / 相册 / 相机 / 导出。PhotoCraft 鸿蒙端现用 `picker`、`photoAccessHelper`、`fileIo`；Swift 协议无法被 ArkTS 直接实现（P-006），需在 Swift 协议下加 C ABI，ArkTS 侧做 adapter。**文件桥已按此模式打通**（第十七刀）：SwiftUI 按钮 `@_silgen_name("arkts_platform_open_file")` / `arkts_platform_open_photo` → C++ 调已注册的 ArkTS handler → `DocumentViewPicker` / `PhotoViewPicker` + `fileIo.open` → `engineImportFd(fd)` → 引擎。相册之外的文档选择/相机/导出沿用同一 handler 模式扩展。
+3. **交互与手势**：缩放/平移/双击复位、触摸事件从 XComponent 转发到引擎（`DispatchTouchEvent` 目前是空实现）。
+4. **UI 控件逐面板迁移**：历史、31 滤镜已迁（第十八/十九刀，真实数据+引擎命令）；28 调色、选区、消除、马赛克待迁；iOS 已验收的 52 项行为需在鸿蒙重做对齐。
+5. **工程化**：帧驱动生命周期（surface 创建/销毁/resize、后台恢复 device loss）、中文 IME composition/commit/cancel、SF Symbols 覆盖（白名单已 406 个）、暗色主题、发布与 CI。
+- 性质：画布桥已经是"已验证"，剩余是平台服务 + 交互 + 逐面板迁移的体力活。一次性投入换长期单一真源，消除"假可点"这类双实现漂移。
+- 归属澄清：CrossSwift 是 GitHub 公开仓库（`github.com/crossswift/crossswift`）、MIT 许可（Copyright 2025 LiJianying），贡献与修复可回流上游、所有人可用；PhotoCraft 侧的适配层留在自己仓库。当前画布桥改动在 probe 内（未提交）。
+
+### 6.2 滤镜面板迁移契约（第十九刀）
+
+- 目标：继历史面板之后，把 31 种智能滤镜库迁到 SwiftUI，保持“数据由宿主给、SwiftUI 只渲染与请求、引擎命令仍在 ArkTS adapter”的同一模式；不把平台 API 或引擎 C ABI 塞进视图。
+- 数据契约：ArkTS 通过新导出 `swift_update_filters(text)` 把目录与状态推回 SwiftUI。每行一条记录：`status|<文案>`、`selected|<filterId>`、`filter|<id>|<title>`。SwiftUI `FilterPanelView` 解析成状态行 + 两列按钮网格，选中项以 `✓` 前缀反馈；首次 `.onAppear` 通过 C ABI `arkts_platform_load_filters()` 主动拉一次。
+- 命令契约：SwiftUI 点击按钮通过 C ABI `arkts_platform_apply_filter(id)` 把 id 交给 ArkTS adapter；adapter 按 `FilterCatalog.ets` 同构的 `{command, params}` 表走 PhotoCraft 原命令链：`filter.convertForSmartFilters {}` → `filter.<kind> <默认 params>`；同滤镜再点用 `layer.smartFilter.setParams {"index":0,"params":{...},"coalesce":"crossswift-filter"}`，换滤镜或参数化滤镜重入先 `layer.smartFilter.delete {"index":0}` 再重新 add；每次成功 `enginePresent()`，随后刷新历史与面板状态。
+- 验收点：① 未导入图片时状态明确提示，按钮不伪造“已应用”；② 导入真实图片后 31 项齐全、文本不截断、按钮可点；③ 点击后历史新增滤镜步、画布像素变化、状态行显示滤镜名与“可再编辑”；④ 切换滤镜不叠加第二个智能滤镜；⑤ UI 结构与截图确认面板、画布、历史三块无重叠/遮挡。
+
+### 6.3 产品端统一 UI 层决策（ADR-013，第二十刀规划）
+
+用户决定：三端吃同一份 SwiftUI 源码，鸿蒙产品端改用 CrossSwift，缺什么改 CrossSwift；probe/spike 保持测试用途，不进产品。本节记录决策依据、缺口清单与构建路径验证，作为后续实施的输入。
+
+- **限制文档核查结论**：crossswift 仓库零"勿改/只读"指示；ADR-001 原文即"Android/Harmony 用 CrossSwift"，不是阻力。真正阻力是三处历史结论——`conclusion.md` 的"SwiftUIHarmony host is still unproven"、`README.md` 的"no XComponent surface callback"、`pitfalls.md` P-004（open）。均已更新：前两处改为"probe 已验证、产品正在迁移"，P-004 标记 closed；新增 ADR-013（accepted）记录方向调整，明确 iOS 继续用 Apple SwiftUI 不变。
+- **缺口清单（产品端 `mobile/harmony` → 共享 SwiftUI）**：
+  1. **Swift 编译链**：Android 用 `build-swift.sh` + SwiftPM `--triple ...-android23` 编 `libPhotoCraftMobile.so`；鸿蒙产品端当前 CMake 只编 `editor_surface.cpp`，无任何 Swift 步骤。需新增 Harmony Swift 构建（正式路径用 `CrossXcodeBuild` 的 `-destination generic/platform=HarmonyOS`，或复用 `HarmonyRuntimeProbe/prepare-runtime.sh` 的静态 SDK 手工链）。
+  2. **Harmony host 挂载 Swift 树**：需把 probe 的 `swift_mount_gallery`/`resize`/`gallery_event`/`unmount` 一套（`@_cdecl` + ArkTS `GalleryElement` + NAPI update 回调）产品化到 `mobile/harmony`。产物 UI 应直接挂载共享 `PhotoCraftDemo` 视图树，而非 probe 手写 stub。
+  3. **nativeSurface → XComponent 画布**：共享源码的 `CanvasController` 实现 `AndroidNativeSurfaceDelegate`（Android 专属 surface 协议），鸿蒙无此协议。需为鸿蒙补一个 surface 适配：让 `nativeSurface` 语义节点持有 XComponent，事件经 C ABI 转发引擎；probe 的 `canvas_slice.cpp` 已验证可行。
+  4. **平台服务 C ABI**：文件/相册桥 probe 已验证（`arkts_platform_open_file/photo`），需产品化；相机/导出/AI/中文 IME 沿用同一 C-ABI-handler 模式补齐。
+- **兼容性验证（静态 musl 工具链试编译共享源码）**：`import SwiftUI` 兼容层在 `CROSS_SWIFTUI_HARMONY` 下自动 re-export `SwiftUIHarmony`，共享源码无需改 import——这是好消息。手工逐模块 swiftc 编译时 `SwiftUIHarmony` 访问 `SwiftUIRuntime` 的 `package` 级成员（`hasLayoutAnimation`/`plainTextField`）失败，属构建方式问题（SwiftPM 同 package 放行），不是代码缺陷；结论是产品端必须用 SwiftPM/`CrossXcodeBuild` 正式构建，不能靠 probe 式的手工逐文件编译。
+- **probe 保持测试用途**：`Examples/HarmonyRuntimeProbe` 和所有 `docs/mobile/spikes/S*` 继续作验证/demo，不把其中任何 Swift stub、Gallery 壳、诊断 NAPI 引入产品代码。产品代码只吃 `mobile/Sources/PhotoCraftMobile` 的共享源码 + PhotoCraft 专属的薄宿主层。
+- **实施顺序（下一步）**：先打通"鸿蒙产品端编译共享源码并挂载最小视图"的地基（缺口 1+2），验证 UI 树能在产品 HAP 上渲染；再接画布（缺口 3）与文件桥（缺口 4）；最后逐面板替换共享视图、用 UI 截图对齐验收。
 
 ## 7. 验收矩阵（Phase 1：iOS）
 
@@ -155,8 +264,34 @@ gesture:    panZoom | cropRect | moveLayer | selectionDraw
 4. 图层面板的重命名/排序/删除是否进本轮范围。
 5. ~~产品毕业与交互实现谁先做~~：已定——先做机械毕业（已完成），再做交互。
 
+## 6.4 阶段③实施清单（产品端统一 UI 挂载，已调研确认接入点）
+
+- **目标**：鸿蒙产品端（`mobile/harmony`）挂载共享 `PhotoCraftDemoView`，替换手写 ArkUI；画布保留 native XComponent+引擎，probe 不进产品。
+- **宿主机制选择**：用 CrossSwift **正式 Harmony host**（`Sources/CrossXcodeBuild/HarmonyBuilder.swift` 生成的 `swift_mount_surface` / `swift_mount_app` + `HarmonyHost.mountRootView` + `Renderer` + `HarmonyBackend`），**不用** probe 的自定义 `swift_mount_gallery`。理由：正式 host 支持多 surface、资源目录、颜色方案、文本测量（`harmony_measure_text`），是产品级路径；probe mount 是验证壳。
+- **共享根视图入口**：`PhotoCraftDemo.swift` 已有 JNI cdecl `photocraftNativeCreate`（2491 行）构造 `PhotoCraftDemoView(library:)` 并 `AndroidHost.retain`。鸿蒙需要一个等价 cdecl（如 `photocraftHarmonyCreate(rootPath: String)`）构造同一个 view 并 `HarmonyHost.mountRootView(AnyView(...))`——放在产品端薄 Swift bridge 文件，不改共享源码的视图主体。依赖：`MobileLibrary(root:)`、`androidNavigation`、`sharedCanvas` 等共享全局状态；需确认这些在 Harmony 编译下可用（本轮编译已通过，说明符号齐全）。
+- **构建接入**：产品端 `mobile/harmony/entry/src/main/cpp/CMakeLists.txt` 当前只编 `editor_surface.cpp` 一个 so。阶段③要：① 把本轮产出的共享源码 .o（23）+ CrossSwift .o（122）+ 静态 Swift/Foundation musl 归档链进产品 native 模块（**按 probe 已验证的 object 直链路径，不走 SwiftPM .so**——static musl libc++ 非 PIC，dynamic so 链接会报 R_AARCH64 relocation）；② 新增 Swift bridge cdecl + NAPI 宿主桥（复刻 `Examples/HarmonyRuntimeProbe/entry/src/main/cpp/gallery_host.cpp` 的 `MountGallery/ResizeGallery/GalleryEvent/UnmountGallery` + `harmony_measure_text`，换成正式 host 的 `swift_mount_surface` 等）；③ ArkTS 页面用 `CrossSwiftUIHost` 组件承载共享树（`Sources/SwiftUIHarmony/ArkTS/CrossSwiftUIHost.ets` 已是正式组件）。
+- **阶段④接口**：`HarmonySurfaceCompat.swift` 已导出 `harmonySurfaceDidCreate/DidChange/WillDestroy/RenderFrame` C ABI，供 native XComponent 回调驱动 SwiftUI 侧 `CanvasController`（`pc_engine_attach` 走 native，delegate 仅同步状态）；文件桥沿用 probe 验证的 `photoAccessHelper` + `fileIo.open` + `pc_engine_import_fd`；`pc_ui_bridge_request`/`pc_ime_log` 的 Harmony native 实现待补（对齐 Android `ai_jni.cpp` 96/251 行）。
+- **验收**：按 6.2 契约，模拟器 6.1（hdc 127.0.0.1:5555）截图 + `uitest dumpLayout` 对齐 iOS/Android 的十组工具坞、参数面 tile、✕/✓ 底栏；确认无"假可点"。
+
 ## 变更记录
 
+- 2026-12-10（第二十二刀·共享源码编译通过，阶段②③地基闭环）：按"缺什么改 CrossSwift"，把 6 类 Android-only 符号在 Harmony 侧补齐，**同一份 PhotoCraftMobile SwiftUI 源码零平台分支编译通过**。① CrossSwift 新增 `Sources/SwiftUIHarmony/HarmonySurfaceCompat.swift`：`HarmonyNativeSurfaceDelegate`/`HarmonyNativeSurfaceRegistry`（API 形状对齐 SwiftUIAndroid），`typealias AndroidNativeSurface/Delegate/Registry` 指向 Harmony 版，`HarmonySurfaceHost.retain(root:)` 桥到 `HarmonyHost.mountRootView`（`typealias AndroidHost`），并导出 4 个 C ABI `harmonySurfaceDidCreate/DidChange/WillDestroy/RenderFrame` 供 native XComponent 驱动 delegate。② 共享源码仅一处改动：`PhotoCraftDemo.swift` 去掉 `pc_ime_log`/`pc_ui_bridge_request` 的 `#if os(Android)` 声明守卫（改为无条件 ` @_silgen_name` 声明，实现由各平台 native 模块提供——Android ai_jni.cpp，Harmony 待产品端补）。③ 验证：`CROSS_SWIFTUI_HARMONY=1 swift build --swift-sdk ... --triple aarch64-swift-linux-musl --product SwiftUI` 与 `--product PhotoCraftMobile` 的**编译阶段全部通过**（23 个共享源码 .o + 122 个 CrossSwift .o，含 HarmonySurfaceCompat.o）；SwiftPM 的 `libPhotoCraftMobile.so` 链接因 static musl libc++ 非 PIC 报 `R_AARCH64_* cannot be used ... recompile with -fPIC`——这是 dynamic product 与静态 SDK 的已知不兼容，**产品端按 probe 已验证的路径由 CMake 链 object（不走 SwiftPM .so）即可**；用 llvm-ar 把 23 个共享源码 .o 打成 `/tmp/libPhotoCraftMobile-harmony.a`（8.4MB）成功，证明 object 产物可用。结论：阶段①②（Swift 编译链 + 编译层平台符号）完成；阶段③剩余为产品端 CMake 集成 + Host 挂载，阶段④为画布/文件桥产品化，阶段⑤逐面板替换+UI 验收。改动：crossswift 新增 1 文件，photocraft 共享源码改 1 处守卫；未提交。
+- 2026-12-09（第二十一刀·地基打通 + 缺口实测）：把 6.3 的实施步骤① 真正跑通，并用真实编译把缺口从"推测"变成"精确清单"。① **Harmony Swift SDK 已安装**：用 6.4.2 工具链 `swift sdk install` 安装已缓存的 `swift-6.4.2-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz`（272MB，probe/.build 内），`swift sdk list` 现含 `swift-6.4.2-RELEASE_static-linux-0.1.0`。注意该 bundle 解压目录缺 info.json、不能直接 install，必须用原始 tar.gz；SwiftPM 用 `--swift-sdk swift-6.4.2-RELEASE_static-linux-0.1.0`（README 写的 `-sdk ohos` 是 CrossXcodeBuild 别名），且须 `--triple aarch64-swift-linux-musl --disable-sandbox`（后者规避 manifest 的 sandbox_apply 拒绝）。② **SwiftUI 兼容层跨编译通过**：`CROSS_SWIFTUI_HARMONY=1 swift build --swift-sdk ... --triple ... --product SwiftUI` 完整编过（SwiftUIRuntime/Combine/SwiftUIHarmony/SwiftUI，48s，仅 1 条无害重复 conformance warning）——证明鸿蒙正式构建路径成立，无需 probe 手工链。③ **共享源码缺口精确清单**：同法构建 `--product PhotoCraftMobile` 失败，错误收敛为 6 类 Android-only 符号，全部在 `PhotoCraftDemo.swift`：`AndroidNativeSurface` / `AndroidNativeSurfaceRegistry` / `AndroidNativeSurfaceDelegate`（195/228/1906 行，`AndroidNativeSurfaceDelegate` 定义于 crossswift 的 SwiftUIAndroid）、`AndroidHost.retain(root:)`（2499 行，仅 Android host 有，SwiftUIHarmony 缺 HarmonyHost）、`pc_ime_log` / `pc_ui_bridge_request`（定义被 `#if os(Android)` 包在 146-151 行，但调用点 587/825/893/1085/1490/1513/1621/1622/2736 行没有平台守卫）。关键对称事实：CrossSwift 已有 `HarmonyNativeSurface`（签名与 AndroidNativeSurface 完全一致），只缺 Harmony 版 host + surface registry。下一步（阶段②③）：在 crossswift 的 SwiftUIHarmony 补 `HarmonyHost.retain(root:)` 与 surface registry/delegate（对齐 AndroidHost），在共享源码把 6 类符号做成平台无关抽象或补 `#if` 守卫，再重编 `--product PhotoCraftMobile` 直到通过。未改产品代码、未提交。
+- 2026-12-09（第二十刀·规划）：用户决定三端统一 UI 层，鸿蒙产品端改用 CrossSwift，缺什么改 CrossSwift，probe/spike 不进产品。核查限制文档：crossswift 无"勿改"指示、ADR-001 本就支持该方向，真正阻力是三处"未验证/no surface callback"历史结论——已更新 conclusion.md/README.md/pitfalls.md(P-004 closed)，新增 ADR-013（accepted，取代 ADR-001 的鸿蒙产品部分，iOS 用 Apple SwiftUI 不变）。梳理产品端接入缺口四项（Swift 编译链 / Harmony host 挂载 Swift 树 / nativeSurface→XComponent 画布 / 平台服务 C ABI）写入 6.3。编译兼容性验证：`import SwiftUI` 兼容层在 CROSS_SWIFTUI_HARMONY 下自动 re-export SwiftUIHarmony，共享源码无需改 import；手工逐模块 swiftc 会因 package 级成员失败，确认产品端必须用 SwiftPM/CrossXcodeBuild 正式构建。未改产品代码、未提交。下一步：打通"产品端编译共享源码+挂载最小视图"地基。
+- 2026-12-09（第十九刀）：继续逐面板迁移，第二个迁的是 **31 种智能滤镜库**，并完成一轮 UI 验证。改动全在 crossswift probe：① SwiftUI `FilterPanelView` 按宿主推送的 `status|/selected|/filter|id|title` 数据渲染标题、状态行、两列可滚动按钮网格，选中项加 `✓`，点按钮走 C ABI `arkts_platform_apply_filter(id)`；② 新增 C ABI `arkts_platform_load_filters()` 与 Swift 导出 `swift_update_filters(text)`，NAPI 补 `setFilterHandlers` / `swiftUpdateFilters`；③ ArkTS adapter 按 `FilterCatalog.ets` 同构表保存 31 个 `{command, params}`，首次 `filter.convertForSmartFilters {}` 后按命令应用，同滤镜用 `layer.smartFilter.setParams`（参数包在 `params` 且带 coalesce），换滤镜/参数化重入先 `layer.smartFilter.delete` 再 add；用 `layerSmart` 状态避免对已是智能对象的层二次 convert；④ UI 验证中发现并修掉三处可见问题：导入提示遮挡标题（缩小文案为 `Imported` 并靠右上）、画布+滤镜面板过高导致历史行被裁切（画布 260→220vp、滤镜滚动区 220→150vp）、刷新按钮随历史增长被挤出屏幕（移到历史行之前）。鸿蒙 6.1 模拟器实测：导入 `pc-test.jpg` 后 31 项目录推送成功；点高斯模糊状态变 `高斯模糊 · 可再编辑`、按钮 `✓ 高斯模糊`、历史出现 `Convert to Smart Object` + `Gaussian Blur`，画布像素与导入前不同（ImageMagick 对比照片条带 mean diff 0.0063，标题区 0）；再点平均切到 `平均 · 可再编辑`、历史只多 `Delete Smart Filter` 未二次 convert，画布变为平均色；UI 结构确认顶部提示、画布、滤镜、历史（含刷新按钮）均可见无重叠。截图 `/tmp/filter-before.jpeg`、`/tmp/filter-after.jpeg`、`/tmp/crossswift-filter-ui-final.jpeg`。未提交。
+- 2026-12-09（第十八刀）：在文件桥接之上开始逐面板迁移，第一个迁的是**历史面板**。用户指示"先做文件桥接，再继续面板迁移"。改动全在 crossswift probe：① SwiftUI `HistoryPanelView`（标题/真实历史行/当前步 ✓/刷新按钮/点击行跳转）由 `SwiftUIRuntime` 原语渲染；② 新增 C ABI `arkts_platform_refresh_history()` / `arkts_platform_jump_history(index)` 与 Swift 导出 `swift_update_history(text)`，形成 SwiftUI ↔ ArkTS 适配闭环；③ NAPI 补 `engineHistory` / `engineExecute` / `enginePresent` / `setHistoryHandlers` / `swiftUpdateHistory`；④ ArkTS `Gallery.ets` 解析 `pc_engine_history` 的 `labels/current`，把真实历史推回 SwiftUI，点击行发 `history.selectState {"state":i}` 并 present。实测：导入 `pc-test.jpg` 后 SwiftUI 面板显示 `✓ 1 Open`，点击历史行执行跳转后仍稳定显示该行、无崩溃；画布继续显示引擎导入的真实照片。截图 `/tmp/crossswift-panel-migration.jpeg`。面板不再是静态壳，真实数据与命令都已接通。未提交。
+- 2026-12-09（第十七刀）：先做文件桥接，为逐面板迁移打通“打开照片→可编辑文档”。用户指示“先做文件桥接，再继续面板迁移”。链路：SwiftUI `Open file` / `Open photo` 按钮 → 新增 C ABI `arkts_platform_open_file()` / `arkts_platform_open_photo()` → `canvas_slice.cpp` 保存并调用 ArkTS handler → `picker.DocumentViewPicker` 或 `photoAccessHelper.PhotoViewPicker().select()` → `fileIo.open(uri, READ_ONLY)` → NAPI `engineImportFd(fd)` → `pc_engine_import_fd` + `pc_engine_present`，fd 由调用方关闭、引擎内部 dup。新增 NAPI `setOpenFileHandler` / `setOpenPhotoHandler` / `engineImportFd`，`engineImport(path)` 保留但不再用于正常图片导入（沙箱路径不可读）。SwiftUI 侧不依赖平台 API，只用 C ABI 请求宿主能力，后续迁入的面板可直接复用。文档第 6 节与 6.1 节同步更新。改动在 crossswift probe（`GalleryHostStub.swift` / `canvas_slice.cpp` / `Gallery.ets` / `index.d.ts`），不改 PhotoCraft 产品代码。验证：鸿蒙 6.1 模拟器选择真实照片后画布显示该图片（截图 `/tmp/crossswift-file-bridge.jpeg`），引擎无 active-document 错误。未提交。
+- 2026-12-09（第十六刀）：把真实引擎（PhotoCraft C ABI）接进 CrossSwift 画布切片，验证 **SwiftUI 驱动的画布由真实引擎渲染像素**，并实测性能回答"渲染层用 CrossSwift 是否有损失"。用户同意长期完善 CrossSwift、鸿蒙迁共享 SwiftUI，并特别要求关注图片渲染性能。结论：**渲染层没有走 CrossSwift**——CrossSwift 只负责 UI 控件树与 XComponent 定位，像素始终是 native wgpu 经 `OHNativeWindow` 直出，所以不存在"图片渲染走 CrossSwift 的性能损失"。实现（`CROSS_PROBE_ENGINE=1` 开关，默认关、保持 probe 轻量）：① CMake 加 PhotoCraft FFI 的 include/link dir + `photocraft_mobile_ffi` 链接、`-DCROSS_PROBE_ENGINE=1`；② 52MB FFI.so 拷进 probe `entry/libs/arm64-v8a/` 打进 HAP；③ `canvas_slice.cpp` 的 XComponent 回调里 `pc_engine_attach/create`，`canvasPaint` 改走 `pc_engine_clear`（wgpu clear+present）；④ 校验 `pc_engine_abi_version()==2`；⑤ d.ts 补 engineImport/engineDiag/enginePerf。实测 rev 0→1→2 画布红→绿→蓝，全是引擎 wgpu 像素。**踩坑（关键）**：`pc_engine_clear` 内部已 `queue.present(frame)`，额外调 `pc_engine_present()` 因无 active document 返回错误、把画布覆盖回默认蓝色——去掉后正常。性能实测（`std::chrono` 包 `pc_engine_clear`，模拟器软件 GPU）：单次 clear+present **1.4–3.6 ms**（6 次采样：2983/1819/2939/3566/3583/1440 µs，均值≈2.7ms）；计时区间只含 native wgpu 调用，CrossSwift 完全不参与，证明渲染热路径与 UI 框架无关。图片 `pc_engine_import_path('/data/local/tmp/pc-demo.jpg')` 返回 -2（鸿蒙 app 沙箱无法读 /data/local/tmp），属文件访问问题、非画布链；后续可用 ArkTS fileIo 开 fd 走 `pc_engine_import_fd` 解决。改动全在 crossswift probe（新增 canvas_slice.cpp + CMake/probe.cpp/d.ts/Gallery.ets + FFI.so），不改 PhotoCraft 运行代码、不影响现有 bundle。截图 `/tmp/crossswift-eng-final{0,1,2}.jpeg`。未提交。
+- 2026-12-09（第十五刀）：把第十四刀的画布从 ArkUI 背景色模拟升级为**真实 XComponent + native 像素绘制**，在 6.1 模拟器跑通。用户决定长期完善 CrossSwift、让鸿蒙 UI 迁到共享 SwiftUI；先查证历史：ADR-001 定"iOS 原生、Android/Harmony 用 CrossSwift"，P-004 记当年 CrossSwift 鸿蒙宿主拿不到 XComponent GPU surface，故画布走原生 `editor_surface.cpp`、UI 顺手写 ArkUI——与用户记忆一致（高保真要求 + 当时不允许改 CrossSwift）。CrossSwift 归属查证：GitHub 公开仓库 `github.com/crossswift/crossswift`、MIT 许可（Copyright 2025 LiJianying），修复可回流上游、所有人可用，不是个人独享。本次改动全在 crossswift 的 `HarmonyRuntimeProbe`：① 新增 `canvas_slice.cpp`——XComponent 回调拿 `OHNativeWindow`，`canvasPaint(revision)` 走 `RequestBuffer → OH_NativeBuffer_FromNativeWindowBuffer → MapAndGetConfig → 填 RGBA 斜纹 → FlushBuffer`；② `probe.cpp` 的 Init 调 `RegisterCanvasSliceApi` 注册 `canvasPaint`/`canvasReady` 并绑 XComponent 回调；③ CMakeLists 把 `canvas_slice.cpp` 加入 so、链接 `native_buffer`/`native_window`；④ d.ts 补两个导出；⑤ `Gallery.ets` 新增 `CanvasSlice` 组件（XComponent `libraryname:'swiftprobe'` + `@Watch('revision')` 重绘），替换原背景色分支。**实测**：hilog 出现 `XComponent[swift-native-surface-1] native OnSurfaceCreated`；首帧蓝底斜纹（真 buffer 像素），点按钮 revision 0→1、画布蓝→绿斜纹，NativeWindow buffer 递交成功。修一处字节序（OHOS surface 内存为 RGBA，低字节=R）。仍未验证引擎本体接入（52MB FFI，属 PhotoCraft 适配层，引擎路径已由 S3 单独证明）。截图 `/tmp/crossswift-realpix-final.jpeg`。不改 PhotoCraft 运行代码、不影响 dev.photocraft.harmony；改动未提交。
+- 2026-12-09（第十四刀）：鸿蒙 UI 迁移 CrossSwift 的最小垂直切片，**在 6.1 模拟器跑通，通过**。用户问"双实现分叉是不是 CrossSwift 实现不了才各自原生"，结论：不是能力死路，是历史选择固化成的技术债（当年 `conclusion.md:99` "Harmony UI host unproven"、pitfalls P-004 缺 XComponent GPU surface，画布只能原生、UI 顺手原生；`SwiftUIHarmony` 后端一直存在）。用户选"先做最小验证切片"档。切片改 crossswift 的 `HarmonyRuntimeProbe`（`CROSS_PROBE_ONLY=1` 模式，DazzUI 私有包不存在，默认 gallery 路径编不了）：① `GalleryHostStub.swift` 空壳改为挂载一份最小 SwiftUI 视图（Text + Button + `Color.clear.frame()._semanticNativeSurface(token:1, revision:状态)`，只用 SwiftUIRuntime 原语）；② probe 自带的老 `HarmonyBackend.swift` 的 `nativeSemanticKinds` 补 `"nativeSurface"`（Sources 正式版的未提交草稿已有，probe 这份漏了——这就是起初画布节点渲染不出来的根因）；③ probe 的 `Gallery.ets` 加 `nativeSurface` 渲染分支（用 ArkUI Stack + 背景色按 revision 换色，代替真实引擎画布）；④ 同一 stub 的事件处理补 `case 11`（ArkUI 的 tap 用 event 11，原 stub 只处理 case 1，导致按钮点了无反应）。**实测**：树节点类型 `group,text,text,button,nativeSurface`；画布节点 `id=swift-native-surface-1`、`[56,595][1264,1505]`（260vp×2.625）；点"Repaint canvas"三次，`Paint command #0→#3`、画布颜色 `蓝#1A73E8→绿#34A853→黄#FBBC05→红#EA4335` 循环正确。证明 SwiftUI 树能在鸿蒙宿主上拥有画布节点、且 SwiftUI 交互能驱动画布属性变化。**未验证**：真实 XComponent + native 引擎绘制（画布内容用 ArkUI 背景色代替）。不改 PhotoCraft 任何文件、不影响 dev.photocraft.harmony bundle；改动仅在 crossswift probe 的三个文件。截图 `/tmp/crossswift-slice-final.jpeg`。
+- 2026-12-09（第十三刀）：鸿蒙调色补齐 4.1/4.2/4.5 的 28 种调整，并修掉第十二刀引入的「假可点」回归。第十二刀把调色的光效/色彩/细节/光线矫正四项全放开可点，但参数面 `ColorBody` 仍只有亮度/对比度两个滑杆、切换子项只换高亮不改内容，违背本节「未接的项灰色不可点、不伪造结果」。本次把参数面接成真实命令：光效（`brightnessContrast`/`exposure` 分组调整层）、色彩（`hueSaturation`/`vibrance`/`colorBalance` 分组调整层，色温/色调走 midtones 三元组）、光线矫正的自动色调/对比度/颜色，以及一次性校正五项（`desaturate`/`equalize`/`shadowsHighlights`/`replaceColor`/`matchColor`，作用于像素图层）。细节 11 层从共享 `DetailAdjustPanel.swift` 准确移植到独立 `AdjustCatalog.ets`：反相/阈值/色调分离/黑白/可选颜色/通道混合器/照片滤镜/渐变映射/颜色查找/色阶/曲线，走 `layer.newAdjustmentLayer.<kind>` 建层、`layer.setAdjustment` 改参数、同组共用一个 coalesce 键；通道混合器的灰行是 `[r,g,b,0]` 且 `monochrome:true`，可选颜色带 `colors` 范围。滑块即时提交（鸿蒙模拟器无拖动手势回调，连续变化用同一 coalesce 键合并为一步撤销）。修复两个移植陷阱：空参数 `{}` 与 name/coalesce 合并时不能留悬空逗号；`layer.setAdjustment` 的参数平铺在顶层、不包 `params`（与 `smartFilter.setParams` 不同）。ArkUI `@Builder` 对「builder 内多次读同一 @State 再取对象」会缓存不刷新，改为把选中的 `DetailKind` 对象本身存成 @State 后参数面正常切换。鸿蒙 6.1 模拟器实测：亮度滑杆建 `Brightness/Contrast` 层且改像素、色彩字段条切 hsl 三滑杆、细节反相/阈值/照片滤镜参数面正确切换并建层（历史 `New Invert Layer`/`New Photo Filter Layer`）、照片滤镜暖色预设生效、光线矫正五项瓦片齐全且选中像素图层后「去色」成功；无崩溃。不改 iOS/Android/CrossSwift。
+
+- 2026-12-09（第十二刀）：鸿蒙端 UI 与功能对齐共享宿主。鸿蒙是独立原生 ArkUI 单文件（`mobile/harmony/.../Index.ets`），不走 CrossSwift SwiftUI，此前停在第四刀的九组纯文字工具坞、只有编辑/调色/文字可用。本次把 4.1 的十组一级工具坞、图标+文字 tile、选中态 accent 全部对齐；顶部撤销/重做/图层改图标并补历史入口。功能上把原灰显的滤镜/选区/消除/马赛克接成可用：智能滤镜库 31 种全量（`FilterCatalog.ets` 从共享 `DesktopToolPanel.swift` 准确移植命令与参数，`convertForSmartFilters` → `filter.*` → `layer.smartFilter.setParams` 链不变）、矩形选区（`select.rect` + 羽化 + 清除）、消除·自动（`edit.contentAwareFill` 需选区）、马赛克直达像素化族、历史列表与跳转。NAPI 桥新增 `history()` 导出 `.so` 已有的 `pc_engine_history`（grep 确认符号存在，无需重编 FFI）。C++ 侧 `editor_surface.cpp` 与 `index.d.ts` 同步。图标用 Unicode 字形而非未文档化的 `sys.symbol.*`（SDK 明文只列 5 个符号名，赌未列名字风险高）。鸿蒙 6.1 模拟器（1320×2856 竖屏手机，对标 iPhone）实测：工具坞十组图标+文字+选区齐全、横滚正常；滤镜库高斯模糊改像素且可再编辑、半径滑杆生效；选区建立→消除新建图层；历史记录 Open/Convert to Smart Object/Gaussian Blur/Rectangular Marquee/Content-Aware Fill 且跳转有效；马赛克直达像素化族；无崩溃。贴纸/边框/涂鸦仍灰显（无引擎命令，符合 4.4）。不改 iOS/Android/CrossSwift。
+- 2026-12-09（第十一刀）：修复共享 Demo（`PhotoCraftDemo.swift`）一级工具坞“滤镜”入口灰显不可点——`selectGroup(.filter)` 早已接入智能滤镜库，但 `EditorToolBar` 漏传 `extraAvailable: [.filter]`，与 4.1“滤镜已接且须可点”的契约冲突；iOS 宿主此前已正确传参，本次让共享 Demo（Android/Harmony 走这条）对齐。同时确认 CrossSwift 已补齐 PhotoCraft 两端 80 个 SF Symbols（工具坞图标不再退化为圆圈，见工作记忆）。诊断中确认工具坞 10 组全渲染、横滚正常、tile 宽度两端一致（46 vs 48pt），无布局 bug；灰显组对比度 Android 偏低记为观察项，不改全局 disabled 视觉。
+- 2026-12-09（第十刀）：桌面功能第四批，一次性校正补齐——校正 tab 从去色/均衡扩到阴影高光/替换颜色/匹配颜色三项（`image.adjustments.shadowsHighlights/replaceColor/matchColor`），用引擎测试已验证的典型参数一键应用，复用 4.3 的 `applyCorrection` 与瓦片原语，零新交互。`hdrToning` 因会扁平化整个图像且仅 16-bit/RGB 可用，不接为移动端一键项。Rust 新增 `mobile_one_shot_corrections_are_accepted`。iOS 验收见工作记忆；Android CrossSwift 编译 + 设备实测见工作记忆。见 4.5 节。
+- 2026-12-09（第九刀）：桌面功能第三批，智能滤镜库从 5 种扩到引擎全部 31 种 `filter.*`（模糊 8 / 锐化 5 / 杂色 4 / 像素化 1 / 风格化 3 / 扭曲 6 / 其它 4），按族分节平铺；`SmartFilterParam` 增枚举选项瓦片与布尔开关原语（mode/size/type/method/preserve/distribution/quality 等）。原灰显“马赛克”一级组接入，直达滤镜库像素化族。Rust 新增 `mobile_all_builtin_filters_work_as_smart_filters`，验证 31 种全部可 add + setParams（曾据此抓出 setParams 参数须包在 `params` 字段、offset 用 horizontal/vertical/undefinedAreas）。实现中又抓出并修掉两个潜伏 bug：Swift 端 `wrapSetParams` 未把参数包进 `params`（枚举参数会被引擎拒绝）、滑杆 binding 的 `set` 未提交命令（拖动不生效）。iOS 验收：iPad 全套 51/51 通过，iPhone SE 三个新测试通过（小屏需横滑工具坞才能点马赛克）。Android：CrossSwift 编译通过 + 设备实测（详见工作记忆）。见 4.4 节。
+- 2026-12-09（第八刀）：桌面功能第二批，四类一次接入共享 SwiftUI——① 智能滤镜库（高斯模糊/USM 锐化/马赛克/扭曲/findEdges）：`filter.convertForSmartFilters` 转智能对象后 `layer.smartFilter.setParams` 改参数，避免 destructive 滤镜逐次叠加；② 调色一次性校正（去色/均衡，`image.adjustments.desaturate/equalize`）；③ 消除·自动（`edit.contentAwareFill`，需选区，输出到新层）；④ 编辑·透视（`image.perspectiveCrop` 四角矫正）。新增数据驱动的 `DesktopToolPanel`，与现有工具一样一次一个、✕ 关闭。入口挂在原灰显的“消除”组（现已可用），foot 二级给 滤镜库/校正/自动/透视 四个 tab。Rust 侧新增 `mobile_desktop_tools_commands_are_accepted`（验证四类命令链，曾据此抓出 `select.rect` 用 x/y/width/height 而非 rect）、`mobile_smart_filter_panel_keeps_one_editable_filter`（验证 add→setParams→delete+add 全程只有一个智能滤镜，不叠加）。iOS 验收：iPad 全套 49/49 通过，iPhone SE 四个新测试 4/4 通过。滤镜栈管理、消除基础/修补、涂鸦/贴纸/边框、矫正仍灰显未接，见 4.3 节。只做 iOS 共享 UI，Android/Harmony/CrossSwift 不动。
+- 2026-12-09（第七刀）：调色·细节接入 11 种桌面调整层（反相/阈值/色调分离/黑白/可选颜色/通道混合器/照片滤镜/渐变映射/颜色查找/色阶/曲线）。均为可再编辑、可撤销的真实调整图层，复用共享的建层/拖动合并/重置/选区蒙版逻辑；按参数形态分一键/单值/多通道/预设/曲线五组，沿用现有共享组件。色阶与曲线本批以预设曲线瓦片接入，完整控制点编辑面列为待定决策。新增 UI 用例覆盖建层、单步撤销与选区蒙版；iOS 模拟器验收：iPad 45 项中 44 项一次通过、1 项文字输入偶发重复（单独复跑通过，与本改动无关），iPhone SE 关键流程 3/3 通过。Rust 侧新增 `mobile_detail_adjustment_presets_are_accepted`，逐一验证 19 组预设的 create 与 setAdjustment 参数都被引擎接受（曾据此抓出通道混合器灰行必须是 4 元素 `[r,g,b,constant]`）。Android/Harmony/CrossSwift 不动。见 4.2 节。
 - 2026-12-08：v0 草案创建，确定三层坞、画布不动、一次一个工具、裁切独立参数面与矩形交互；Phase 1 限定 iOS。
 - 2026-12-08：Phase 2 产品毕业完成（目录、包名、应用名、bundle id、测试环境变量），删除/移出演示 surface 依赖。
 - 2026-12-08：Phase 1 两刀——先加 `EditorDock` 工具条与调整分类胶囊；随后对齐 Compositor/参考视频：进入工具后底栏保留为一条——✕ 在左、二级分类在中间、✓ 在右，参数面平铺在其上方；去掉面板标题、“收起”文字、卡片底色与提示文案。
