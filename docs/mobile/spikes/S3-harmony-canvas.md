@@ -147,3 +147,36 @@ Treat that as the next Harmony task, not as a canvas risk.
 - Record HAP size, startup and crash logs (S3-06): the spike HAP is 53 MB, the
   FFI .so 52 MB stripped.
 - One HMS ML Kit or MindSpore Lite result (S3-04).
+
+## December 6, 2026 emulator retest
+
+Built and installed the ArkTS HAP with the December 4 Rust FFI library on the
+connected HarmonyOS 6.1.0.115 emulator (API 23). Attach, document creation and
+first present returned 0. Tapping Adjust, Undo and Redo returned successful
+command replies and presented blue, adjusted and restored pixels as expected.
+The HAP exercises the native canvas and engine bridge. PhotoCraft still needs
+an editor host wired to `SwiftUIHarmony` (or a product ArkTS shell), plus
+lifecycle, photo selection, storage and text input verification.
+
+## 1.1.0 editor slice
+
+The ArkUI host now opens photos from the system gallery or file picker and
+keeps the active document available when returning to Library. Layers,
+transforms, text, brightness/contrast, and undo/redo use the same Rust engine
+commands as the Android and iOS mobile editors. Transform targets the selected
+layer, not the document bounds. Brightness/contrast targets a pixel layer and
+commits on Apply. The synchronous proxy path still handles documents that the
+reduced preview worker does not support.
+
+The native canvas stays mounted under tool panels. The keyboard lifts only
+the Text panel rather than shifting or resizing the page, so Add text layer
+remains reachable. On the HarmonyOS 6.1.0.115 emulator, verified gallery and
+file imports, all four layer transforms, undo/redo, a text layer added with
+the keyboard showing, brightness on the pixel layer, and Library → Continue.
+Screenshot regions outside the tools were unchanged across panel toggles and
+keyboard appearance, and the surface did not reattach on those actions.
+
+This HAP uses ArkUI and NAPI, not the CrossSwift Harmony host. It does not
+establish full Android/iOS feature parity, physical-device performance, or
+large-image stability. Project save/export and full lifecycle tests remain
+out of scope for this slice.

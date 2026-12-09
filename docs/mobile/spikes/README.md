@@ -1,5 +1,11 @@
 # Mobile spike reports
 
+These are historical records, kept as written, and they refer to the old
+`mobile/spike/` layout, `PhotoCraftMobileSpike`, `PhotoCraftDemo.app`,
+`dev.photocraft.iosspike` and `PC_SPIKE_*`. The app now lives at `mobile/` as
+`PhotoCraftMobile` / `PhotoCraft.app` / `dev.photocraft.mobile` / `PC_UI_*`; read
+paths in these reports accordingly.
+
 One file per spike, named after its task id and topic:
 
 ```text
@@ -88,3 +94,5 @@ Tasks created or closed. Pitfalls updated.
 | S38 Library and navigation | IMPLEMENTED — initial product flow | App-owned photo library, project list, selection → general batch → editor, replacement confirmation, save-target isolation and canvas reattachment; final iPhone 6/6 and iPad 5/5 native flows | [S38-library-navigation.md](S38-library-navigation.md) |
 | S39 Mobile visual shell | PARTIAL — visual acceptance open | Shared neutral editor chrome/library styling, Android safe-area correction and constrained thumbnail cells; remaining panel/bridge/rotation work in record | [S39-mobile-shell.md](S39-mobile-shell.md) |
 | S40 Mobile review | PARTIAL — focused fixes verified | Original mobile icon, list-first layers, Android slider styling, revision-based proxy invalidation and GLES buffer geometry ordering; iPhone/iPad 8/8 each, FFI 33/33, Android resize pixels verified; physical performance/camera product integration open | [S40-mobile-review.md](S40-mobile-review.md) |
+| S41 History, compare and project cards | IMPLEMENTED — Android verified; iOS run pending | `pc_engine_history` rows with jump via `history.selectState`; hold-to-compare composites the opened document through the reduced worker (37 ms build, 11 ms present on the AVD); projects record size/layers/date and render cards; the camera page collects a connection's captures for the batch panel; library and batch copy follows v3 | [S41-history-compare-projects.md](S41-history-compare-projects.md) |
+| S42 Device camera | DONE on emulators — physical runs open | 本机/联机 switch on the shared page: iOS `AVCaptureSession` preview, flash/lens/EV/timed shutter; Android CameraX delivers frames and state through `files/LocalCamera` (state.json + alternating JPEGs) because CrossSwift has no platform-view embed. Android captured 189,261 B at 960×1280, EV +1.0 reached the camera, batch reproduced the copy; iOS switch test plus tether regression pass. Letterbox on Android and import-without-document open (P-135, P-136) | [S42-local-camera.md](S42-local-camera.md) |

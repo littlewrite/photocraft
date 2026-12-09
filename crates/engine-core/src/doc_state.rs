@@ -187,6 +187,12 @@ impl DocState {
     pub fn snapshots(&self) -> &[history_cmds::Snapshot] {
         &self.snapshots
     }
+
+    pub fn opening_snapshot(&self) -> Option<&history_cmds::Snapshot> {
+        let id = self.open_snapshot?;
+        self.snapshots.iter().find(|snapshot| snapshot.id == id)
+    }
+
     /// The snapshots to change: [`Self::snapshots_generation`] moves.
     pub fn snapshots_mut(&mut self) -> &mut Vec<history_cmds::Snapshot> {
         self.snapshots_generation = next_snapshots_generation();

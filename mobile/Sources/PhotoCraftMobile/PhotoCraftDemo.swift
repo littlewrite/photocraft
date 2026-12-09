@@ -1,0 +1,2830 @@
+import SwiftUI
+import Dispatch
+
+@_silgen_name("pc_engine_create")
+private func pc_engine_create(_ width: UInt32, _ height: UInt32) -> Int32
+
+@_silgen_name("pc_engine_execute")
+private func pc_engine_execute(_ id: UnsafePointer<CChar>, _ params: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_string_free")
+private func pc_engine_string_free(_ text: UnsafeMutablePointer<CChar>?)
+
+@_silgen_name("pc_engine_poll_event")
+private func pc_engine_poll_event() -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_camera_live_frame")
+private func pc_camera_live_frame(_ out: UnsafeMutablePointer<UInt8>?, _ capacity: Int) -> Int64
+
+@_silgen_name("pc_engine_export_jpeg")
+private func pc_engine_export_jpeg(_ path: UnsafePointer<CChar>?) -> Int64
+
+@_silgen_name("pc_android_publish_image")
+private func pc_android_publish_image(_ path: UnsafePointer<CChar>?) -> Int32
+
+@_silgen_name("pc_engine_destroy")
+private func pc_engine_destroy()
+
+@_silgen_name("pc_engine_render_probe")
+private func pc_engine_render_probe() -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_render_rgba8")
+private func pc_engine_render_rgba8(_ out: UnsafeMutablePointer<UInt8>?, _ capacity: Int) -> Int64
+
+@_silgen_name("pc_engine_attach")
+private func pc_engine_attach(_ window: UnsafeMutableRawPointer?, _ width: UInt32, _ height: UInt32) -> Int32
+
+@_silgen_name("pc_engine_resize")
+private func pc_engine_resize(_ width: UInt32, _ height: UInt32) -> Int32
+
+@_silgen_name("pc_engine_backend")
+private func pc_engine_backend() -> UInt32
+
+@_silgen_name("pc_engine_clear")
+private func pc_engine_clear(_ r: Float, _ g: Float, _ b: Float) -> Int32
+
+@_silgen_name("pc_engine_present")
+private func pc_engine_present() -> Int32
+
+@_silgen_name("pc_engine_detach")
+private func pc_engine_detach()
+
+@_silgen_name("pc_engine_build_proxy")
+private func pc_engine_build_proxy() -> Int32
+
+@_silgen_name("pc_engine_build_proxy_sized")
+private func pc_engine_build_proxy_sized(_ longEdge: UInt32) -> Int32
+
+@_silgen_name("pc_engine_document_id")
+private func pc_engine_document_id() -> UInt64
+
+@_silgen_name("pc_engine_history")
+private func pc_engine_history() -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_start_transform")
+private func pc_engine_start_transform(_ params: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_poll_transform")
+private func pc_engine_poll_transform(_ job: UInt64) -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_start_import_path")
+private func pc_engine_start_import_path(_ path: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_poll_import")
+private func pc_engine_poll_import(_ job: UInt64) -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_cancel_job")
+private func pc_engine_cancel_job(_ job: UInt64) -> Int32
+
+@_silgen_name("pc_engine_execute_preserving_frame")
+private func pc_engine_execute_preserving_frame(_ command: UnsafePointer<CChar>, _ params: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_request_adjustment_preview")
+private func pc_engine_request_adjustment_preview(_ longEdge: UInt32) -> Int32
+
+@_silgen_name("pc_engine_poll_adjustment_preview")
+private func pc_engine_poll_adjustment_preview() -> Int32
+
+@_silgen_name("pc_engine_request_compare_preview")
+private func pc_engine_request_compare_preview(_ longEdge: UInt32) -> Int32
+
+@_silgen_name("pc_engine_poll_compare_preview")
+private func pc_engine_poll_compare_preview() -> Int32
+
+@_silgen_name("pc_engine_cancel_compare_preview")
+private func pc_engine_cancel_compare_preview()
+
+@_silgen_name("pc_engine_proxy_ready")
+private func pc_engine_proxy_ready() -> Int32
+
+@_silgen_name("pc_engine_invalidate_proxy")
+private func pc_engine_invalidate_proxy() -> Int32
+
+@_silgen_name("pc_engine_set_viewport")
+private func pc_engine_set_viewport(_ zoom: Float, _ panX: Float, _ panY: Float) -> Int32
+
+@_silgen_name("pc_engine_save_pcraft_fd")
+private func pc_engine_save_pcraft_fd(_ fd: Int32) -> Int32
+
+@_silgen_name("pc_engine_pcraft_roundtrip")
+private func pc_engine_pcraft_roundtrip() -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_open_pcraft_path")
+private func pc_engine_open_pcraft_path(_ path: UnsafePointer<CChar>?) -> Int32
+
+@_silgen_name("pc_engine_open_pcraft_fd")
+private func pc_engine_open_pcraft_fd(_ fd: Int32) -> Int32
+@_silgen_name("pc_engine_import_path")
+private func pc_engine_import_path(_ path: UnsafePointer<CChar>?) -> Int32
+
+@_silgen_name("pc_engine_import_fd")
+private func pc_engine_import_fd(_ fd: Int32) -> Int32
+
+@_silgen_name("pc_engine_import_fd_approved")
+private func pc_engine_import_fd_approved(_ fd: Int32) -> Int32
+
+@_silgen_name("pc_engine_import_approval")
+private func pc_engine_import_approval() -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_save_pcraft_path")
+private func pc_engine_save_pcraft_path(_ path: UnsafePointer<CChar>?) -> Int32
+
+@_silgen_name("pc_ai_job_start")
+private func pc_ai_job_start(_ kind: UnsafePointer<CChar>?, _ params: UnsafePointer<CChar>?) -> Int64
+
+@_silgen_name("pc_ai_job_poll")
+private func pc_ai_job_poll(_ id: Int64) -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_ai_job_cancel")
+private func pc_ai_job_cancel(_ id: Int64) -> UnsafeMutablePointer<CChar>?
+
+/// Starts the platform half of a job: JNI asks Kotlin to run ML Kit on the
+/// engine snapshot and report back through `pc_ai_job_complete`.
+@_silgen_name("pc_ai_bridge_run")
+private func pc_ai_bridge_run(_ job: Int64, _ kind: UnsafePointer<CChar>?) -> Int32
+
+#if os(Android)
+@_silgen_name("pc_ime_log")
+private func pc_ime_log(_ text: UnsafePointer<CChar>?)
+@_silgen_name("pc_ui_bridge_request")
+private func pc_ui_bridge_request(_ what: UnsafePointer<CChar>?) -> Int32
+#endif
+
+@_silgen_name("pc_jni_ai_init")
+private func pc_jni_ai_init(_ env: UnsafeMutableRawPointer?, _ activity: UnsafeMutableRawPointer?)
+
+@_silgen_name("pc_jni_ai_snapshot_info")
+private func pc_jni_ai_snapshot_info() -> Int64
+
+@_silgen_name("pc_jni_ai_snapshot_into")
+private func pc_jni_ai_snapshot_into(_ env: UnsafeMutableRawPointer?, _ out: UnsafeMutableRawPointer?) -> Int32
+
+@_silgen_name("pc_jni_ai_complete")
+private func pc_jni_ai_complete(_ env: UnsafeMutableRawPointer?, _ job: Int64, _ json: UnsafeMutableRawPointer?)
+
+@_silgen_name("pc_jni_ai_complete_mask")
+private func pc_jni_ai_complete_mask(_ env: UnsafeMutableRawPointer?, _ job: Int64, _ width: Int32, _ height: Int32, _ gray: UnsafeMutableRawPointer?) -> Int32
+
+@_silgen_name("pc_jni_ai_apply_mask")
+private func pc_jni_ai_apply_mask(_ job: Int64) -> Int32
+
+@_silgen_name("pc_jni_ai_apply_selection")
+private func pc_jni_ai_apply_selection(_ job: Int64) -> Int32
+
+@_silgen_name("pc_jni_ai_apply_region_selection")
+private func pc_jni_ai_apply_region_selection(_ job: Int64, _ index: Int32) -> Int32
+
+@_silgen_name("pc_jni_ai_fail")
+private func pc_jni_ai_fail(_ env: UnsafeMutableRawPointer?, _ job: Int64, _ message: UnsafeMutableRawPointer?)
+
+@_silgen_name("pc_engine_view_transform")
+private func pc_engine_view_transform() -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("pc_engine_crash_probe")
+private func pc_engine_crash_probe()
+
+@_silgen_name("photocraft_jstring_utf8")
+private func photocraft_jstring_utf8(_ env: UnsafeMutableRawPointer?, _ value: UnsafeMutableRawPointer?) -> UnsafePointer<CChar>?
+
+@_silgen_name("photocraft_jstring_release")
+private func photocraft_jstring_release(_ env: UnsafeMutableRawPointer?, _ value: UnsafeMutableRawPointer?, _ chars: UnsafePointer<CChar>?)
+@_silgen_name("photocraft_jstring_new")
+private func photocraft_jstring_new(_ env: UnsafeMutableRawPointer?, _ text: UnsafePointer<CChar>?) -> UnsafeMutableRawPointer?
+
+@MainActor
+final class CanvasController: ObservableObject, AndroidNativeSurfaceDelegate {
+    /// Published so the product header follows an open/import even when no
+    /// panel command has refreshed the layer list yet.
+    @Published private(set) var documentSize = ""
+    @Published private(set) var editorCommandBusy = false
+    private(set) var token: Int = 0
+    private var attached = false
+    private var backend: UInt32 = 0
+    private var surfacePointer: UnsafeMutableRawPointer?
+    private var surfaceWidth: UInt32 = 0
+    private var surfaceHeight: UInt32 = 0
+    private var pendingResize: DispatchWorkItem?
+    private var pendingSize: (UInt32, UInt32, Double)?
+    private var docReady = false
+    private var needsPresent = false
+    private var proxyReady = false
+    /// Long edge of the proxy currently on the device; 0 means unknown.
+    private var proxyLongEdge: UInt32 = 0
+    private var docLongEdge: UInt32 = 1024
+    private var scheduledPresent: DispatchWorkItem?
+    private var pendingAdjustmentEdge: UInt32?
+    private var comparePending = false
+    private var comparing = false
+    private var transformQueue: [(String, String, UInt64, UInt64, (String?) -> Void)] = []
+    private var activeTransform: UInt64?
+    private var importGeneration = 0
+    private var activeImport: UInt64?
+    private(set) var usesAdjustmentPreview = false
+    private(set) var lastStatus = "surface: idle"
+    /// Display density: SwiftUI points to surface pixels.
+    private(set) var pixelScale: Double = 1
+
+    init() {
+        token = AndroidNativeSurfaceRegistry.shared.register(self)
+    }
+
+    func surfaceDidCreate(rawWindow: UInt64, widthPoints: Double, heightPoints: Double, scale: Double) {
+        pendingResize?.cancel()
+        pendingResize = nil
+        pendingSize = nil
+        let width = UInt32(max(1, Int((widthPoints * scale).rounded())))
+        let height = UInt32(max(1, Int((heightPoints * scale).rounded())))
+        let pointer = UnsafeMutableRawPointer(bitPattern: UInt(rawWindow))
+        surfacePointer = pointer
+        pixelScale = scale
+        surfaceWidth = width
+        surfaceHeight = height
+        let result = pc_engine_attach(pointer, width, height)
+        attached = result == 0
+        backend = attached ? pc_engine_backend() : 0
+        // Re-attaching keeps the device and its navigation proxy; a fresh
+        // attach has neither, so ask the engine rather than assuming.
+        proxyReady = attached && pc_engine_proxy_ready() == 1
+        if !proxyReady { proxyLongEdge = 0 }
+        if attached {
+            presentDocument()
+            if pendingAdjustmentEdge != nil { schedulePresent() }
+            lastStatus = "surface: attached \(width)x\(height) backend \(backend)"
+        } else {
+            lastStatus = "surface attach failed: \(result)"
+        }
+    }
+
+    func surfaceDidChange(widthPoints: Double, heightPoints: Double, scale: Double) {
+        guard attached else { return }
+        let width = UInt32(max(1, Int((widthPoints * scale).rounded())))
+        let height = UInt32(max(1, Int((heightPoints * scale).rounded())))
+        guard width != surfaceWidth || height != surfaceHeight else { return }
+        // A keyboard or rotation animation reports a new size every frame.
+        // Reconfiguring the swapchain on each tick blocks the UI; settle first,
+        // then configure once. The platform stretches the previous frame during the animation.
+        pendingResize?.cancel()
+        pendingSize = (width, height, scale)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let size = self.pendingSize else { return }
+            self.pendingSize = nil
+            self.applySurfaceResize(width: size.0, height: size.1, scale: size.2)
+        }
+        pendingResize = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
+
+    private func applySurfaceResize(width: UInt32, height: UInt32, scale: Double) {
+        guard attached else { return }
+        guard width != surfaceWidth || height != surfaceHeight else { return }
+        pixelScale = scale
+        // Resize keeps the device, pipelines and navigation image. The engine
+        // replaces the window surface when its backend requires it; a failed
+        // resize falls back to a full detach/attach.
+        var result = pc_engine_resize(width, height)
+        if result != 0 {
+            pc_engine_detach()
+            result = pc_engine_attach(surfacePointer, width, height)
+            attached = result == 0
+            backend = attached ? pc_engine_backend() : 0
+            proxyReady = attached && pc_engine_proxy_ready() == 1
+            proxyLongEdge = 0
+        }
+        if result == 0 {
+            surfaceWidth = width
+            surfaceHeight = height
+            needsPresent = docReady
+            lastStatus = "surface: resized \(width)x\(height)"
+        } else {
+            attached = false
+            lastStatus = "resize failed: \(result)"
+        }
+    }
+
+    func surfaceWillDestroy() {
+        pendingResize?.cancel()
+        pendingResize = nil
+        pendingSize = nil
+        scheduledPresent?.cancel()
+        scheduledPresent = nil
+        comparePending = false
+        comparing = false
+        pc_engine_detach()
+        attached = false
+        needsPresent = false
+    }
+
+    func surfaceRenderFrame() -> Int32 {
+        guard attached else { return 500 }
+        if comparePending {
+            switch pc_engine_poll_compare_preview() {
+            case 0:
+                comparePending = false
+                comparing = true
+                needsPresent = false
+                lastStatus = "compare shown"
+                return 0
+            case 1:
+                schedulePresent()
+                return 500
+            default:
+                comparePending = false
+            }
+        }
+        if let edge = pendingAdjustmentEdge {
+            switch pc_engine_poll_adjustment_preview() {
+            case 0:
+                pendingAdjustmentEdge = nil
+                proxyReady = true
+                proxyLongEdge = edge
+                needsPresent = true
+            case 1:
+                schedulePresent()
+                if !needsPresent { return 500 }
+            case 2:
+                pendingAdjustmentEdge = nil
+                proxyReady = pc_engine_proxy_ready() == 1
+                if !proxyReady {
+                    presentDocument(previewLongEdge: edge)
+                }
+            default:
+                _ = buildProxy(longEdge: edge)
+                needsPresent = true
+            }
+        }
+        guard needsPresent else { return 500 }
+        needsPresent = false
+        let result = pc_engine_present()
+        lastStatus = result == 0 ? "present ok" : "present failed: \(result)"
+        return 0
+    }
+
+    @discardableResult
+    func ensureDocument() -> Bool {
+        if docReady { return true }
+        let result = pc_engine_create(1024, 768)
+        docReady = result == 0
+        if !docReady {
+            lastStatus = "engine create failed: \(result)"
+        }
+        return docReady
+    }
+
+    @discardableResult
+    func newDocument(width: UInt32, height: UInt32) -> Int32 {
+        cancelImport()
+        let started = Date()
+        let result = pc_engine_create(width, height)
+        pendingAdjustmentEdge = nil
+        usesAdjustmentPreview = false
+        docReady = result == 0
+        needsPresent = docReady
+        proxyReady = false
+        proxyLongEdge = 0
+        docLongEdge = max(width, height)
+        lastStatus = "file.new \(width)x\(height) -> \(result) in \(Int(Date().timeIntervalSince(started) * 1000)) ms"
+        return result
+    }
+
+    /// Decode `path` on the engine worker and make it the active document.
+    /// `completion` runs on the main thread with the engine reply.
+    func importDocument(path: String, completion: @escaping (String?) -> Void) {
+        cancelImport()
+        importGeneration &+= 1
+        let generation = importGeneration
+        let reply = path.withCString { pc_engine_start_import_path($0) }
+        guard let reply else {
+            completion("{\"ok\":false,\"error\":\"The import could not be started.\"}")
+            return
+        }
+        let text = String(cString: reply)
+        pc_engine_string_free(reply)
+        guard let data = text.data(using: .utf8),
+              let envelope = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            completion("{\"ok\":false,\"error\":\"Invalid import response.\"}")
+            return
+        }
+        if let job = envelope["job"] as? UInt64 {
+            activeImport = job
+            pollImport(job, generation: generation, completion: completion)
+        } else {
+            finishImport(text, completion: completion)
+        }
+    }
+
+    private func pollImport(_ job: UInt64, generation: Int, completion: @escaping (String?) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in
+            guard let self, self.importGeneration == generation else { return }
+            guard let reply = pc_engine_poll_import(job) else {
+                self.pollImport(job, generation: generation, completion: completion)
+                return
+            }
+            let text = String(cString: reply)
+            pc_engine_string_free(reply)
+            self.activeImport = nil
+            self.finishImport(text, completion: completion)
+        }
+    }
+
+    private func finishImport(_ reply: String?, completion: (String?) -> Void) {
+        // The engine drops the old navigation proxy when the open lands.
+        noteDocumentChanged()
+        completion(reply)
+    }
+
+    func cancelImport() {
+        importGeneration &+= 1
+        if let activeImport {
+            _ = pc_engine_cancel_job(activeImport)
+            self.activeImport = nil
+        }
+    }
+
+    /// Build the bounded navigation proxy for a large document. A continuous
+    /// edit passes a smaller long edge so a 45 MP document previews without a
+    /// 100 ms main-thread composite per tick; the panel restores 2048 on close.
+    @discardableResult
+    func buildProxy(longEdge: UInt32 = 2048) -> Int32 {
+        guard attached, docReady else { return -1 }
+        let started = Date()
+        pendingAdjustmentEdge = nil
+        usesAdjustmentPreview = false
+        let result = pc_engine_build_proxy_sized(longEdge)
+        proxyReady = result == 0
+        if proxyReady { proxyLongEdge = longEdge }
+        lastStatus = "proxy \(result == 0 ? "built" : "failed") in \(Int(Date().timeIntervalSince(started) * 1000)) ms"
+        return result
+    }
+
+    /// Keep the canvas state in sync after an edit using the regular compositor.
+    func noteDocumentChanged() {
+        pendingAdjustmentEdge = nil
+        usesAdjustmentPreview = false
+        proxyReady = false
+        proxyLongEdge = 0
+    }
+
+    func presentEngineChange() {
+        proxyReady = false
+        presentDocument()
+    }
+
+    /// A crop changes the canvas size the proxy threshold is keyed to.
+    func noteDocumentSize(width: UInt32, height: UInt32) {
+        docLongEdge = max(width, height)
+        noteDocumentChanged()
+    }
+
+    func presentDocument(previewLongEdge: UInt32 = 2048) {
+        guard ensureDocument() else { return }
+        refreshDocumentSize()
+        if attached, !proxyReady, pendingAdjustmentEdge == nil {
+            if !requestAdjustmentPreview(longEdge: previewLongEdge) {
+                _ = buildProxy(longEdge: previewLongEdge)
+            }
+        }
+        needsPresent = true
+    }
+
+    /// Keep edits serialized on the session thread while transform pixels are
+    /// computed from an immutable document snapshot on the engine worker.
+    func enqueueTransform(params: String, completion: @escaping (String?) -> Void) {
+        enqueueEditorCommand("edit.transform", params: params, completion: completion)
+    }
+
+    func enqueueHistoryChange(_ command: String, completion: @escaping (String?) -> Void) {
+        enqueueEditorCommand(command, params: "{}", completion: completion)
+    }
+
+    private func enqueueEditorCommand(_ command: String, params: String, completion: @escaping (String?) -> Void) {
+        guard transformQueue.count < 8 else {
+            completion("{\"ok\":false,\"error\":\"Too many edit actions are queued.\"}")
+            return
+        }
+        transformQueue.append((command, params, pc_engine_document_id(), DispatchTime.now().uptimeNanoseconds, completion))
+        if !editorCommandBusy { editorCommandBusy = true }
+        startNextEditorCommand()
+    }
+
+    private func startNextEditorCommand() {
+        guard activeTransform == nil else { return }
+        guard !transformQueue.isEmpty else {
+            editorCommandBusy = false
+            return
+        }
+        let (command, params, documentID, startedAt, completion) = transformQueue.removeFirst()
+        guard pc_engine_document_id() == documentID else {
+            completion("{\"ok\":false,\"error\":\"The active document changed before the edit started.\"}")
+            startNextEditorCommand()
+            return
+        }
+        if command == "edit.transform" {
+            let reply = params.withCString { pc_engine_start_transform($0) }
+            guard let reply else {
+                completion("{\"ok\":false,\"error\":\"The transform could not be started.\"}")
+                startNextEditorCommand()
+                return
+            }
+            let text = String(cString: reply)
+            pc_engine_string_free(reply)
+            guard let data = text.data(using: .utf8),
+                  let envelope = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                completion("{\"ok\":false,\"error\":\"Invalid transform response.\"}")
+                startNextEditorCommand()
+                return
+            }
+            if let job = envelope["job"] as? UInt64 {
+                activeTransform = job
+                pollTransform(job, documentID: documentID, startedAt: startedAt, completion: completion)
+            } else {
+                finishEditorCommand(text, command: command, documentID: documentID, startedAt: startedAt, completion: completion)
+                startNextEditorCommand()
+            }
+            return
+        }
+        let reply = command.withCString { command in
+            params.withCString { pc_engine_execute(command, $0) }
+        }
+        let text = reply.map { String(cString: $0) }
+        if let reply { pc_engine_string_free(reply) }
+        finishEditorCommand(text, command: command, documentID: documentID, startedAt: startedAt, completion: completion)
+        startNextEditorCommand()
+    }
+
+    private func pollTransform(_ job: UInt64, documentID: UInt64, startedAt: UInt64, completion: @escaping (String?) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in
+            guard let self, self.activeTransform == job else { return }
+            guard let reply = pc_engine_poll_transform(job) else {
+                self.pollTransform(job, documentID: documentID, startedAt: startedAt, completion: completion)
+                return
+            }
+            let text = String(cString: reply)
+            pc_engine_string_free(reply)
+            self.activeTransform = nil
+            self.finishEditorCommand(text, command: "edit.transform", documentID: documentID, startedAt: startedAt, completion: completion)
+            self.startNextEditorCommand()
+        }
+    }
+
+    private func finishEditorCommand(_ reply: String?, command: String, documentID: UInt64, startedAt: UInt64,
+                                    completion: (String?) -> Void) {
+        guard pc_engine_document_id() == documentID else {
+            completion(reply)
+            return
+        }
+        if reply?.contains("\"ok\":true") == true {
+            if command == "edit.undo" || command == "edit.redo" {
+                presentHistoryChange()
+            } else if command == "edit.transform" {
+                if !requestAdjustmentPreview(longEdge: 1024) {
+                    noteDocumentChanged()
+                    presentDocument(previewLongEdge: 1024)
+                }
+            }
+        }
+        let elapsed = (DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000
+        #if os(Android)
+        "ui \(command) completion in \(elapsed) ms".withCString { pc_ime_log($0) }
+        #endif
+        completion(reply)
+    }
+
+    @discardableResult
+    func requestAdjustmentPreview(longEdge: UInt32) -> Bool {
+        guard attached, docReady, pc_engine_request_adjustment_preview(longEdge) == 0 else { return false }
+        usesAdjustmentPreview = true
+        pendingAdjustmentEdge = longEdge
+        schedulePresent()
+        return true
+    }
+
+    /// Show the opening snapshot while the control is held.
+    @discardableResult
+    func beginCompare() -> Bool {
+        guard attached, docReady, !comparePending, !comparing else { return false }
+        guard pc_engine_request_compare_preview(2048) == 0 else { return false }
+        comparePending = true
+        schedulePresent()
+        return true
+    }
+
+    func endCompare() {
+        guard comparePending || comparing else { return }
+        pc_engine_cancel_compare_preview()
+        comparePending = false
+        needsPresent = needsPresent || comparing
+        comparing = false
+        schedulePresent()
+    }
+
+    func presentHistoryChange() {
+        // Undo and redo are discrete actions, not a drag: show the navigation
+        // resolution again instead of leaving the smaller edit preview up.
+        if usesAdjustmentPreview, requestAdjustmentPreview(longEdge: 2048) { return }
+        noteDocumentChanged()
+        presentDocument()
+    }
+
+    /// After a panel that previewed at a smaller proxy, rebuild at navigation
+    /// resolution so the canvas does not stay soft.
+    func restoreNavigationProxy() {
+        guard attached, docReady, (pendingAdjustmentEdge ?? proxyLongEdge) != 2048 else { return }
+        if usesAdjustmentPreview, requestAdjustmentPreview(longEdge: 2048) { return }
+        _ = buildProxy(longEdge: 2048)
+        needsPresent = true
+    }
+
+    /// Read the size from the engine after the active document changes.
+    /// `docLongEdge` governs only the proxy; it is not the displayed size.
+    func refreshDocumentSize() {
+        guard let transform = ViewTransform.load() else { return }
+        let next = "\(Int(transform.docWidth))×\(Int(transform.docHeight))"
+        if next != documentSize { documentSize = next }
+    }
+
+    func clearSurface() {
+        guard attached else { return }
+        _ = pc_engine_clear(0.1, 0.1, 0.1)
+    }
+
+    /// `zoom` 1 fits the document; pan is in surface pixels.
+    @discardableResult
+    func setViewport(zoom: Float, panX: Float = 0, panY: Float = 0) -> Int32 {
+        let result = pc_engine_set_viewport(zoom, panX, panY)
+        guard result == 0 else {
+            needsPresent = true
+            return result
+        }
+        // Coalesce input into one pending frame. Never wait for the idle
+        // loop's 500 ms timer or composite from each JNI input callback.
+        needsPresent = true
+        schedulePresent()
+        return result
+    }
+
+    private func schedulePresent() {
+        guard scheduledPresent == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.scheduledPresent = nil
+            _ = self.surfaceRenderFrame()
+        }
+        scheduledPresent = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: work)
+    }
+}
+
+@MainActor
+enum CanvasSession {
+    static let shared = CanvasController()
+}
+
+@MainActor
+var sharedCanvas: CanvasController { CanvasSession.shared }
+
+/// The host's capture folder. Android's Foundation reports a documents
+/// directory that does not exist and cannot be created (`/data/Documents`),
+/// so a base is only used once its `Captures` folder can actually be made.
+private func nextCapturePath() -> String? {
+    var bases: [URL] = []
+    if let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+        bases.append(documents)
+    }
+    bases.append(URL(fileURLWithPath: NSTemporaryDirectory()))
+    for base in bases {
+        let dir = base.appendingPathComponent("Captures", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        } catch {
+            continue
+        }
+        return dir.appendingPathComponent("capture-\(Int(Date().timeIntervalSince1970 * 1000)).jpg").path
+    }
+    return nil
+}
+
+/// Android's host for the shared capture page. It owns only the `camera.*`
+/// command traffic and the decoded snapshot; every control is in `CameraPanel`.
+struct CameraPanelHost: View {
+    var close: () -> Void
+    var batch: ([String]) -> Void
+    var openLibrary: () -> Void = {}
+    var openProjects: () -> Void = {}
+
+    @State private var snapshot = CameraSnapshot()
+    @State private var note = ""
+    @State private var requestedLive = false
+    @State private var livePath: String?
+    @State private var lastLiveData: Data?
+    @State private var liveSlot = 0
+    @State private var captures: [String] = []
+    /// Which body the page drives. The device camera publishes through a
+    /// mailbox folder under the app root; the Kotlin side owns CameraX.
+    @State private var source: CameraSource = .tether
+    @State private var localState = LocalCameraState()
+    @State private var localFramePath: String?
+    @State private var localFrameSeq = -1
+    @State private var localCaptures: [String] = []
+    @State private var phase: Phase = .discovery
+    @State private var startedFromDiscovery = false
+
+    private enum Phase { case discovery, monitor }
+
+    var body: some View {
+        Group {
+            if phase == .discovery { discovery } else { monitor }
+        }
+    }
+
+    private var discovery: some View {
+        CameraDiscoveryView(
+            close: close,
+            connect: { host, port in
+                let params = "{\"mode\":\"wifi\",\"host\":\(cameraJSONString(host)),\"port\":\(port)}"
+                source = .tether
+                startedFromDiscovery = true
+                captures.removeAll()
+                apply(cameraCommand("camera.open", params))
+                phase = .monitor
+            },
+            useLocal: {
+                source = .local
+                phase = .monitor
+            },
+            simulate: {
+                source = .tether
+                startedFromDiscovery = true
+                captures.removeAll()
+                apply(cameraCommand("camera.open"))
+                phase = .monitor
+            },
+            resume: { phase = .monitor },
+            connectedName: snapshot.connected ? snapshot.model : "",
+            error: snapshot.error,
+            openLibrary: openLibrary,
+            openProjects: openProjects
+        )
+    }
+
+    private var monitor: some View {
+        CameraPanel(
+            snapshot: snapshot,
+            status: $note,
+            close: { phase = .discovery },
+            discover: { phase = .discovery },
+            resume: {
+                guard source == .tether else { return }
+                if startedFromDiscovery { startedFromDiscovery = false }
+                else { resumeCamera() }
+            },
+            open: { captures.removeAll(); apply(cameraCommand("camera.open")) },
+            connect: { host, port in
+                let params = "{\"mode\":\"wifi\",\"host\":\(cameraJSONString(host)),\"port\":\(port)}"
+                captures.removeAll()
+                apply(cameraCommand("camera.open", params))
+            },
+            set: { field, value in
+                apply(cameraCommand("camera.set", "{\"name\":\"\(field)\",\"value\":\(value)}"))
+            },
+            focus: { apply(cameraCommand("camera.focus")) },
+            capture: {
+                let params = nextCapturePath().map { "{\"path\":\(cameraJSONString($0))}" } ?? "{}"
+                apply(cameraCommand("camera.capture", params))
+            },
+            liveFrame: { pollLiveFrame() },
+            liveLayer: { _ in
+                // CrossSwift's Android host decodes a file path, and its
+                // `remember(path)` cache reloads when the path changes. Each
+                // new frame therefore lands in an alternating slot; the same
+                // path never carries two different images while displayed.
+                Image(livePath ?? "").resizable()
+            },
+            liveView: { on in
+                apply(cameraCommand("camera.liveView", "{\"on\":\(on)}"))
+            },
+            importFile: { path in
+                // Place as a layer: the camera page sits over an open project,
+                // and opening the capture as a document would replace it.
+                let params = "{\"path\":\(cameraJSONString(path))}"
+                let reply = "file.placeEmbedded".withCString { id in
+                    params.withCString { pc_engine_execute(id, $0) }
+                }
+                guard let reply else { return false }
+                defer { pc_engine_string_free(reply) }
+                let ok = String(cString: reply).contains("\"ok\":true")
+                if ok {
+                    sharedCanvas.noteDocumentChanged()
+                    sharedCanvas.presentDocument()
+                }
+                return ok
+            },
+            pickPhoto: {
+                // Kotlin owns the scoped picker and reports the result as a
+                // Toast; the picked URI is copied to the cache because
+                // file.placeEmbedded takes a path.
+                _ = "photo-layer".withCString { pc_ui_bridge_request($0) }
+            },
+            poll: {
+                if source == .local {
+                    pollLocalCamera()
+                    return
+                }
+                drainEvents()
+                if !snapshot.connected {
+                    requestedLive = false
+                } else if !snapshot.live && !snapshot.pending && !requestedLive {
+                    requestedLive = true
+                    apply(cameraCommand("camera.liveView", "{\"on\":true}"))
+                }
+            },
+            sessionCount: source == .local ? localCaptures.count : captures.count,
+            batchSession: { batch(source == .local ? localCaptures : captures) },
+            source: source,
+            showsSourceSwitch: false,
+            setSource: { switchCameraSource($0) },
+            local: localState,
+            localPreview: { _, _ in
+                if let localFramePath {
+                    return AnyView(Image(localFramePath).resizable())
+                }
+                return AnyView(Color.black)
+            },
+            captureLocal: { _ = localCameraCommand("{\"op\":\"capture\"}") },
+            switchLocalLens: { _ = localCameraCommand("{\"op\":\"lens\"}") },
+            cycleLocalFlash: { _ = localCameraCommand("{\"op\":\"flash\"}") },
+            setLocalEV: { value in
+                _ = localCameraCommand(String(format: "{\"op\":\"ev\",\"value\":%.2f}", value))
+            },
+            focusLocal: { point in
+                _ = localCameraCommand(String(format: "{\"op\":\"focus\",\"x\":%.4f,\"y\":%.4f}",
+                                              point.x, point.y))
+            }
+        )
+        .onChange(of: snapshot.file) { _, file in
+            if !file.isEmpty, !captures.contains(file) { captures.append(file) }
+        }
+        .onAppear {
+            if source == .local {
+                localFrameSeq = -1
+                _ = localCameraCommand("{\"op\":\"start\"}")
+            }
+        }
+        .onDisappear {
+            if source == .local {
+                _ = localCameraCommand("{\"op\":\"stop\"}")
+            }
+        }
+    }
+
+    /// One body at a time. Leaving 本机 stops CameraX so the sensor is not held
+    /// while the page shows the tether.
+    private func switchCameraSource(_ next: CameraSource) {
+        guard next != source else { return }
+        source = next
+        if next == .local {
+            localFrameSeq = -1
+            _ = localCameraCommand("{\"op\":\"start\"}")
+        } else {
+            _ = localCameraCommand("{\"op\":\"stop\"}")
+        }
+    }
+
+    private func localCameraCommand(_ json: String) -> Int32 {
+        json.withCString { pc_ui_bridge_request($0) }
+    }
+
+    /// Kotlin publishes `state.json` and alternating frame files; the shared
+    /// page reads them on its own poll tick. The frame is copied to the app's
+    /// own slots because CrossSwift's `Image(path)` cache reloads per path.
+    private func pollLocalCamera() {
+        guard let dir = androidLibrary?.root.appendingPathComponent("LocalCamera", isDirectory: true),
+              let data = try? Data(contentsOf: dir.appendingPathComponent("state.json")),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return
+        }
+        var next = LocalCameraState()
+        next.available = root["available"] as? Bool ?? false
+        next.running = root["running"] as? Bool ?? false
+        next.error = root["error"] as? String ?? ""
+        next.lens = root["lens"] as? String ?? "后置"
+        next.flash = root["flash"] as? String ?? "关"
+        next.ev = root["ev"] as? Double ?? 0
+        next.shots = root["shots"] as? Int ?? 0
+        next.file = root["file"] as? String ?? ""
+        next.name = root["name"] as? String ?? ""
+        next.bytes = root["bytes"] as? Int ?? 0
+        if next != localState { localState = next }
+        if !next.file.isEmpty, !localCaptures.contains(next.file) {
+            localCaptures.append(next.file)
+        }
+
+        let seq = root["frame"] as? Int ?? 0
+        guard seq > 0, seq != localFrameSeq,
+              let name = root["framePath"] as? String,
+              let frame = try? Data(contentsOf: dir.appendingPathComponent(name)) else { return }
+        localFrameSeq = seq
+        let frames = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("LocalFrames", isDirectory: true)
+        try? FileManager.default.createDirectory(at: frames, withIntermediateDirectories: true)
+        let slot = (liveSlot + 1) % 2
+        liveSlot = slot
+        let url = frames.appendingPathComponent("local-\(slot).jpg")
+        do {
+            try frame.write(to: url, options: .atomic)
+            localFramePath = url.path
+        } catch {
+            // The next frame retries; the previous one keeps showing.
+        }
+    }
+
+    /// The camera page can be shown again while the engine still owns a
+    /// Wi-Fi body (or a pending connect). Starting every appearance with the
+    /// simulated fixture silently replaced a real session in S33. Query the
+    /// engine first: resume connected/pending/error states, and open the
+    /// simulated body only when there is no session to preserve.
+    private func resumeCamera() {
+        if let reply = cameraCommand("camera.state") {
+            let text = String(cString: reply)
+            pc_engine_string_free(reply)
+            if let current = CameraSnapshot(reply: text),
+               current.connected || current.pending || !current.error.isEmpty {
+                snapshot = current
+                drainEvents()
+                return
+            }
+        }
+        captures.removeAll()
+        apply(cameraCommand("camera.open"))
+    }
+
+    /// Copy the newest engine frame into an app-owned JPEG and return its
+    /// bytes. The engine keeps only the newest frame, so a poll that arrives
+    /// between captures sees the same bytes; those are returned without a
+    /// second file write.
+    private func pollLiveFrame() -> Data? {
+        let needed = pc_camera_live_frame(nil, 0)
+        guard needed < 0 else { return nil }
+        let capacity = Int(-needed)
+        var bytes = [UInt8](repeating: 0, count: capacity)
+        let copied = bytes.withUnsafeMutableBufferPointer { buffer in
+            pc_camera_live_frame(buffer.baseAddress, capacity)
+        }
+        guard copied > 0, Int(copied) <= capacity else { return nil }
+        let data = Data(bytes[0..<Int(copied)])
+        if data == lastLiveData { return data }
+        lastLiveData = data
+
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("LiveFrames", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let slot = (liveSlot + 1) % 2
+        liveSlot = slot
+        let url = dir.appendingPathComponent("live-\(slot).jpg")
+        do {
+            try data.write(to: url, options: .atomic)
+            livePath = url.path
+            print("PhotoCraftLive: frame \(data.count) bytes -> \(url.path)")
+        } catch {
+            return nil
+        }
+        return data
+    }
+
+    private func cameraCommand(_ id: String, _ params: String = "{}") -> UnsafeMutablePointer<CChar>? {
+        id.withCString { name in params.withCString { pc_engine_execute(name, $0) } }
+    }
+
+    private func apply(_ reply: UnsafeMutablePointer<CChar>?) {
+        if let reply {
+            defer { pc_engine_string_free(reply) }
+            if let next = CameraSnapshot(reply: String(cString: reply)) {
+                snapshot = next
+            }
+        }
+        drainEvents()
+    }
+
+    /// Commands reply synchronously and also queue an event. Draining after
+    /// every command keeps the UI on the same path a real transport will use;
+    /// Rust coalesces status bursts and bounds the queue.
+    private func drainEvents() {
+        while let event = pc_engine_poll_event() {
+            defer { pc_engine_string_free(event) }
+            if let next = CameraSnapshot(reply: String(cString: event)) {
+                snapshot = next
+            }
+        }
+    }
+}
+
+/// Text-input probe: a real platform text field (the system IME writes into
+/// it) and a command that turns the committed string into a text layer. The
+/// binding is shown live so composition and commit are observable in a UI dump.
+struct TextPanel: View {
+    var close: () -> Void
+
+    @State private var text = ""
+    @State private var status = "为照片添加标题或说明文字"
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Text("文字")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.white)
+                Spacer()
+                Button("收起") { close() }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(MobileStyle.chromeSecondary)
+            }
+
+            TextField("输入文字", text: $text)
+                .onChange(of: text) { value in
+                    logIme("field: \(value) | \(scalars(value))")
+                }
+
+            Button("创建文字图层") { createLayer() }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(MobileStyle.accent)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .buttonStyle(.plain)
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            Text(status)
+                .font(.caption2)
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(16)
+    }
+
+    private func createLayer() {
+        let params = "{\"x\":120,\"y\":280,\"size\":96,\"text\":\(quoted(text))}"
+        let reply = "type.create".withCString { id in
+            params.withCString { pc_engine_execute(id, $0) }
+        }
+        guard let reply else { return }
+        defer { pc_engine_string_free(reply) }
+        let body = String(cString: reply)
+        status = body.contains("\"ok\":true") ? "文字图层已添加" : "无法添加文字，请重试"
+        logIme("create: text=\(text) | \(scalars(text)) | \(body)")
+        if body.contains("\"ok\":true") {
+            // The panel now covers a mounted canvas: rebuild the preview while
+            // the panel is up, so closing it does not wait for a composite.
+            sharedCanvas.noteDocumentChanged()
+            sharedCanvas.presentDocument()
+        }
+    }
+
+    /// Android's shared Text panel has no console; the shim forwards this to
+    /// logcat. The iOS panel writes its own file instead.
+    private func logIme(_ line: String) {
+        #if os(Android)
+        _ = line.withCString { pc_ime_log($0) }
+        #endif
+    }
+
+    private func scalars(_ value: String) -> String {
+        value.unicodeScalars
+            .map { "U+" + String($0.value, radix: 16, uppercase: true) }
+            .joined(separator: " ")
+    }
+
+    /// Minimal JSON string escaping; the text comes from a keyboard, so quotes,
+    /// backslashes and newlines are the cases that matter.
+    private func quoted(_ value: String) -> String {
+        var out = "\""
+        for scalar in value.unicodeScalars {
+            switch scalar {
+            case "\"": out += "\\\""
+            case "\\": out += "\\\\"
+            case "\n": out += "\\n"
+            case "\r": out += "\\r"
+            case "\t": out += "\\t"
+            default: out.unicodeScalars.append(scalar)
+            }
+        }
+        return out + "\""
+    }
+}
+
+/// Viewport transform from the engine; the UI only places normalized boxes.
+struct ViewTransform {
+    let scale: Double
+    let originX: Double
+    let originY: Double
+    let docWidth: Double
+    let docHeight: Double
+    let surfaceWidth: Double
+    let surfaceHeight: Double
+
+    init?(reply: String?) {
+        guard let reply,
+              let data = reply.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (root["ok"] as? Bool) == true,
+              let result = root["result"] as? [String: Any] else { return nil }
+        scale = result["scale"] as? Double ?? 0
+        originX = result["originX"] as? Double ?? 0
+        originY = result["originY"] as? Double ?? 0
+        docWidth = result["docWidth"] as? Double ?? 0
+        docHeight = result["docHeight"] as? Double ?? 0
+        surfaceWidth = result["surfaceWidth"] as? Double ?? 0
+        surfaceHeight = result["surfaceHeight"] as? Double ?? 0
+    }
+
+    /// Map a rectangle in canvas-view points to document pixels. The surface
+    /// is `pixelScale` device pixels per point; `scale` is document pixels to
+    /// surface pixels, so the view-point rectangle needs both.
+    func documentRect(viewRect: CGRect, pointScale: Double) -> CGRect {
+        guard scale > 0 else { return .zero }
+        let x0 = (viewRect.minX * pointScale - originX) / scale
+        let y0 = (viewRect.minY * pointScale - originY) / scale
+        let x1 = (viewRect.maxX * pointScale - originX) / scale
+        let y1 = (viewRect.maxY * pointScale - originY) / scale
+        return CGRect(x: min(x0, x1), y: min(y0, y1),
+                      width: abs(x1 - x0), height: abs(y1 - y0))
+    }
+
+    static var lastError = ""
+
+    static func load() -> ViewTransform? {
+        guard let reply = pc_engine_view_transform() else {
+            lastError = "null reply"
+            return nil
+        }
+        defer { pc_engine_string_free(reply) }
+        let raw = String(cString: reply)
+        guard let transform = ViewTransform(reply: raw) else {
+            lastError = String(raw.prefix(140))
+            return nil
+        }
+        lastError = ""
+        return transform
+    }
+}
+
+/// The live crop frame: a white rectangle and its document-pixel size. It is
+/// presentation only; the engine does the crop.
+struct CropOverlay: View {
+    let rect: CGRect        // canvas-view points
+    let sizeText: String
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                Rectangle()
+                    .stroke(Color.white, lineWidth: 2)
+                    .frame(width: max(rect.width, 1), height: max(rect.height, 1))
+                    .offset(x: rect.minX, y: rect.minY)
+                if rect.width >= 1 {
+                    handle(at: CGPoint(x: rect.minX, y: rect.minY))
+                    handle(at: CGPoint(x: rect.maxX, y: rect.minY))
+                    handle(at: CGPoint(x: rect.minX, y: rect.maxY))
+                    handle(at: CGPoint(x: rect.maxX, y: rect.maxY))
+                    Text(sizeText)
+                        .font(.caption)
+                        .foregroundColor(.white)
+                        .padding(3)
+                        .background(Color.black.opacity(0.6))
+                        .offset(x: rect.minX, y: max(rect.minY - 26, 0))
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func handle(at point: CGPoint) -> some View {
+        Rectangle()
+            .fill(Color.white)
+            .frame(width: 10, height: 10)
+            .offset(x: point.x - 5, y: point.y - 5)
+    }
+}
+
+struct AIBoxOverlay: View {
+    let boxes: [AIBox]
+    let transform: ViewTransform
+
+    var body: some View {
+        GeometryReader { geo in
+            // Each box owns a full-size slot and is offset from the top-left.
+            // Several `.position` siblings in one GeometryReader drifted on
+            // CrossSwift (the second box landed a document-height too low).
+            ZStack(alignment: .topLeading) {
+                ForEach(boxes) { box in
+                    let rect = self.rect(box, geo.size)
+                    Rectangle()
+                        .stroke(Color.green, lineWidth: 2)
+                        .frame(width: rect.width, height: rect.height)
+                        .offset(x: rect.minX, y: rect.minY)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        }
+    }
+
+    private func rect(_ box: AIBox, _ size: CGSize) -> CGRect {
+        guard transform.surfaceWidth > 0, transform.surfaceHeight > 0 else { return .zero }
+        let x = (transform.originX + box.x * transform.docWidth * transform.scale) / transform.surfaceWidth
+        let y = (transform.originY + box.y * transform.docHeight * transform.scale) / transform.surfaceHeight
+        let w = box.width * transform.docWidth * transform.scale / transform.surfaceWidth
+        let h = box.height * transform.docHeight * transform.scale / transform.surfaceHeight
+        return CGRect(x: x * size.width, y: y * size.height,
+                      width: w * size.width, height: h * size.height)
+    }
+}
+
+struct AIPoseOverlay: View {
+    let points: [AIPosePoint]
+    let transform: ViewTransform
+
+    var body: some View {
+        GeometryReader { geo in
+            AIPoseSkeletonView(
+                joints: points.enumerated().map { index, point in
+                    joint(index, point, geo.size)
+                },
+                size: geo.size
+            )
+        }
+    }
+
+    private func joint(_ id: Int, _ point: AIPosePoint, _ size: CGSize) -> AIPoseJoint {
+        guard transform.surfaceWidth > 0, transform.surfaceHeight > 0 else {
+            return AIPoseJoint(id: id, label: point.label, person: point.person, point: .zero)
+        }
+        let x = (transform.originX + point.x * transform.docWidth * transform.scale) / transform.surfaceWidth
+        let y = (transform.originY + point.y * transform.docHeight * transform.scale) / transform.surfaceHeight
+        return AIPoseJoint(
+            id: id, label: point.label, person: point.person,
+            point: CGPoint(x: x * size.width, y: y * size.height)
+        )
+    }
+}
+
+struct AIPanel: View {
+    var close: () -> Void
+    var onResult: ([AIBox], [AIPosePoint]) -> Void
+    /// True while the document selection is the active scope; false when the
+    /// panel cleared it. The host shows the scope chip from this.
+    var onSelectionChanged: (Bool) -> Void = { _ in }
+
+    @State private var snapshot = AISnapshot()
+    @State private var job: Int64 = 0
+    @State private var maskApplied = false
+    @State private var selectionApplied = false
+    @State private var selectedRegion: Int?
+
+    var body: some View {
+        SelectionPanel(
+            snapshot: snapshot,
+            maskApplied: maskApplied,
+            selectionApplied: selectionApplied,
+            selectedRegion: selectedRegion,
+            onDetect: { start($0) },
+            onCancel: { apply(pc_ai_job_cancel(job)) },
+            onApplyMask: { applyMask() },
+            onApplySelection: { applySelection() },
+            onSelectRegion: { applyRegion($0) },
+            onClearSelection: { clearSelection() },
+            onClose: close
+        )
+    }
+
+    /// Drops the document selection; later edits go back to the whole image.
+    private func clearSelection() {
+        if let reply = "select.deselect".withCString({ id in "{}".withCString { pc_engine_execute(id, $0) } }) {
+            pc_engine_string_free(reply)
+        }
+        selectionApplied = false
+        selectedRegion = nil
+        onSelectionChanged(false)
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument(previewLongEdge: 1024)
+    }
+
+    private func start(_ kind: String) {
+        // A new detection replaces the scope instead of editing inside the old
+        // one by accident.
+        if selectionApplied || selectedRegion != nil { clearSelection() }
+        job = kind.withCString { name in
+            "{\"backend\":\"platform\"}".withCString { params in pc_ai_job_start(name, params) }
+        }
+        guard job > 0 else { return }
+        maskApplied = false
+        selectionApplied = false
+        selectedRegion = nil
+        #if os(Android)
+        _ = kind.withCString { pc_ai_bridge_run(job, $0) }
+        #endif
+        apply(pc_ai_job_poll(job))
+        // Platform jobs finish on the host's own thread; poll a few times so
+        // the sheet shows the result without a manual refresh. Polls from an
+        // older job are ignored by `apply` through the job id comparison.
+        let id = job
+        #if os(Android)
+        for delay in [0.4, 1.0, 2.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard job == id else { return }
+                apply(pc_ai_job_poll(id))
+            }
+        }
+        #endif
+    }
+
+    private func applyMask() {
+        guard job > 0 else { return }
+        let result = pc_jni_ai_apply_mask(job)
+        maskApplied = result == 0
+        if result == 0 {
+            sharedCanvas.noteDocumentChanged()
+            sharedCanvas.presentDocument(previewLongEdge: 1024)
+        }
+        apply(pc_ai_job_poll(job))
+    }
+
+    /// Turns the mask into the document selection: the next adjustment then
+    /// touches only the person, while the layer's pixels stay unchanged.
+    private func applySelection() {
+        guard job > 0 else { return }
+        let result = pc_jni_ai_apply_selection(job)
+        selectionApplied = result == 0
+        onSelectionChanged(result == 0)
+        if result == 0 {
+            sharedCanvas.noteDocumentChanged()
+            sharedCanvas.presentDocument(previewLongEdge: 1024)
+        }
+        apply(pc_ai_job_poll(job))
+    }
+
+    /// Turns one detected row into the document selection: a soft ellipse for
+    /// a face and a soft rectangle for a person/torso. Pixels are untouched.
+    private func applyRegion(_ index: Int) {
+        guard job > 0 else { return }
+        let result = pc_jni_ai_apply_region_selection(job, Int32(index))
+        selectedRegion = result == 0 ? index : nil
+        onSelectionChanged(result == 0)
+        if result == 0 {
+            sharedCanvas.noteDocumentChanged()
+            sharedCanvas.presentDocument(previewLongEdge: 1024)
+        }
+        apply(pc_ai_job_poll(job))
+    }
+
+    private func apply(_ reply: UnsafeMutablePointer<CChar>?) {
+        guard let reply else { return }
+        defer { pc_engine_string_free(reply) }
+        if let next = AISnapshot(reply: String(cString: reply)) {
+            snapshot = next
+            if next.state == "done" && (!next.boxes.isEmpty || !next.points.isEmpty) {
+                onResult(next.boxes, next.points)
+            }
+        }
+    }
+}
+
+@MainActor
+private let androidBatch = BatchController()
+@MainActor private let androidNavigation = MobileNavigation()
+@MainActor private var androidLibrary: MobileLibrary?
+@MainActor private var androidBack: (() -> Bool)?
+
+struct PhotoCraftDemoView: View {
+    @ObservedObject var library: MobileLibrary
+    @ObservedObject private var navigation = androidNavigation
+    @State private var showActions = false
+    /// A tap that dismisses a panel must not reach the control underneath it.
+    /// CrossSwift can deliver the same tap again after the panel is removed.
+    @State private var panelTapGuard = false
+    @State private var pendingOpen: MobileOpenRequest?
+    @ObservedObject private var batch = androidBatch
+    @State private var showBatch = false
+    @ObservedObject private var canvas = CanvasSession.shared
+    @State private var revision = 0
+    @State private var engineStatus = ""
+    @State private var layers: [LayerRow] = []
+    @State private var showLayers = false
+    @State private var showAdjust = false
+    @State private var adjustCategory: AdjCategory = .light
+    @State private var adjustBaseline: Int?
+    @State private var showTransform = false
+    @State private var transformBaseline: Int?
+    @State private var transformCommander = TransformCommander()
+    @State private var showCamera = false
+    @State private var showsProjects = false
+    @State private var showAI = false
+    @State private var selectionActive = false
+    @State private var showText = false
+    @State private var showHistory = false
+    @State private var historyRows: [HistoryRow] = []
+    @State private var aiBoxes: [AIBox] = []
+    @State private var aiPoints: [AIPosePoint] = []
+    @State private var aiTransform: ViewTransform?
+    @State private var layerStatus = ""
+    @State private var openingPhoto = false
+    @State private var zoom: Float = 1
+    @State private var panX: Float = 0
+    @State private var panY: Float = 0
+    @State private var dragging = false
+    @State private var dragBaseX: Float = 0
+    @State private var dragBaseY: Float = 0
+    @State private var cropMode = false
+    @State private var cropViewRect: CGRect = .zero
+    @State private var cropInteraction = CropInteraction()
+    @State private var cropTransform: ViewTransform?
+    @State private var moveMode = false
+    @State private var moveTransform: ViewTransform?
+    @State private var moveSentX = 0
+    @State private var moveSentY = 0
+    @State private var moveKey = ""
+    @State private var moveReady = false
+
+    var body: some View {
+        productContent
+            .alert("Open another document?", isPresented: Binding(
+                get: { pendingOpen != nil }, set: { if !$0 { pendingOpen = nil } })) {
+                Button("Cancel", role: .cancel) { pendingOpen = nil }
+                Button("Discard and open", role: .destructive) {
+                    if let request = pendingOpen { pendingOpen = nil; performOpen(request) }
+                }
+            } message: {
+                Text("The current edit is still open. Save a project from the editor first if you want to keep its changes.")
+            }
+            .onAppear {
+                androidBack = {
+                    if canvas.editorCommandBusy { return true }
+                    if showBatch {
+                        if !batch.running && !batch.importing { showBatch = false }
+                    } else if showCamera { showCamera = false }
+                    else if showText { showText = false }
+                    else if showAI { showAI = false }
+                    else if showHistory { closeHistory() }
+                    else if showActions { closeActions() }
+                    else if showLayers || showAdjust || showTransform { selectInspector(nil) }
+                    else if navigation.editing { leaveEditor() }
+                    else { return false }
+                    return true
+                }
+            }
+    }
+
+    private var productContent: AnyView {
+        AnyView(pageContent)
+    }
+
+    @ViewBuilder private var pageContent: some View {
+        if showBatch {
+            BatchPanel(batch: batch,
+                       output: batch.outputRoot ?? NSTemporaryDirectory() + "/BatchResults",
+                       pick: {
+                           batch.importing = true
+                           _ = "batch-select".withCString { pc_ui_bridge_request($0) }
+                       }, open: { path in
+                           library.add([path])
+                           showBatch = false
+                           requestOpen(path)
+                       }, close: { showBatch = false })
+                .environment(\.colorScheme, .light)
+        } else if showCamera {
+            CameraPanelHost(close: { showCamera = false }, batch: { paths in
+                showCamera = false
+                batch.receive(paths)
+                showBatch = true
+            }, openLibrary: {
+                showsProjects = false
+                showCamera = false
+            }, openProjects: {
+                showsProjects = true
+                showCamera = false
+            })
+        } else if !navigation.editing {
+            MobileHome(library: library, hasSession: navigation.hasSession,
+                resume: { navigation.editing = true }, importPhotos: {
+                    library.importing = true
+                    _ = "library-select".withCString { pc_ui_bridge_request($0) }
+                }, openPhoto: { requestOpen($0) }, batch: {
+                    batch.receive(library.selectedPaths)
+                    showBatch = true
+                }, camera: { showCamera = true }, openProject: { requestReplacement(.files) }, newProject: { requestOpen("") },
+                showsProjects: $showsProjects)
+        } else {
+            ZStack {
+                mainContent
+                    .allowsHitTesting(!showActions && !showText && !showAI && !showHistory && !panelTapGuard)
+                    .accessibilityHidden(showActions || showText || showAI || showHistory)
+                // Tool panels cover the canvas instead of replacing it, so the
+                // native surface, its viewport and its navigation proxy stay
+                // mounted while a panel is open.
+                if showText {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        TextPanel(close: {
+                            guardPanelTap()
+                            showText = false
+                            sharedCanvas.restoreNavigationProxy()
+                        })
+                        .frame(maxWidth: 560)
+                        .background(MobileStyle.chrome)
+                        .clipShape(RoundedRectangle(cornerRadius: MobileStyle.cornerRadius))
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 68)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.black.opacity(0.24))
+                    .environment(\.colorScheme, .dark)
+                }
+                if showAI {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        AIPanel(close: {
+                            guardPanelTap()
+                            showAI = false
+                            // AI edits preview at 1024; restore the navigation size
+                            // once the panel is out of the way.
+                            sharedCanvas.restoreNavigationProxy()
+                        }, onResult: { boxes, points in
+                            aiBoxes = boxes
+                            aiPoints = points
+                        }, onSelectionChanged: { active in
+                            selectionActive = active
+                        })
+                        .frame(maxWidth: 560, maxHeight: 420)
+                        .background(MobileStyle.chrome)
+                        .clipShape(RoundedRectangle(cornerRadius: MobileStyle.cornerRadius))
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 68)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.black.opacity(0.24))
+                    .environment(\.colorScheme, .dark)
+                }
+                if showHistory {
+                    HistoryPanel(rows: historyRows,
+                                 undo: { undoDocument() },
+                                 redo: { redoDocument() },
+                                 select: { jumpHistory(to: $0) },
+                                 close: { closeHistory() })
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+                if showActions {
+                    EditorFileActions(status: engineStatus,
+                        open: { requestReplacement(.files) },
+                        photo: { requestReplacement(.photo) },
+                        batch: { showActions = false; showBatch = true },
+                        save: { saveCurrentProject() }, export: { exportImage() },
+                        close: { closeActions() }, fit: {
+                            zoom = 1; panX = 0; panY = 0
+                            sharedCanvas.setViewport(zoom: 1); closeActions()
+                        }, zoomIn: {
+                            zoom = min(zoom * 2, 8)
+                            sharedCanvas.setViewport(zoom: zoom, panX: panX, panY: panY); closeActions()
+                        }, zoomOut: {
+                            zoom = max(zoom / 2, 0.2)
+                            sharedCanvas.setViewport(zoom: zoom, panX: panX, panY: panY); closeActions()
+                        })
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(MobileStyle.warm)
+                }
+            }.onAppear { navigation.hasSession = true }
+        }
+    }
+
+    private func leaveEditor() {
+        selectInspector(nil)
+        cropMode = false
+        moveMode = false
+        showHistory = false
+        navigation.editing = false
+    }
+
+    private func requestOpen(_ path: String) {
+        requestReplacement(.document(path))
+    }
+
+    private func requestReplacement(_ request: MobileOpenRequest) {
+        if navigation.hasSession { pendingOpen = request }
+        else { performOpen(request) }
+    }
+
+    private func performOpen(_ request: MobileOpenRequest) {
+        switch request {
+        case .document(let path): openLibraryPhoto(path)
+        case .files: _ = "open".withCString { pc_ui_bridge_request($0) }
+        case .photo: _ = "photo".withCString { pc_ui_bridge_request($0) }
+        }
+    }
+
+    private func openLibraryPhoto(_ path: String) {
+        guard !openingPhoto else { return }
+        guard sharedCanvas.ensureDocument() else { library.error = "Cannot create an editing session."; return }
+        if path.isEmpty {
+            _ = sharedCanvas.newDocument(width: 1600, height: 1200)
+            applyOpenedDocument(path)
+            return
+        }
+        if URL(fileURLWithPath: path).pathExtension.lowercased() == "pcraft" {
+            sharedCanvas.cancelImport()
+            let result = path.withCString { pc_engine_open_pcraft_path($0) }
+            guard result == 0 else { library.error = "Cannot open this photo or project: \(result)"; return }
+            applyOpenedDocument(path)
+            return
+        }
+        // Decoding runs on the engine worker; the library stays interactive
+        // and the editor opens when the document is ready.
+        openingPhoto = true
+        sharedCanvas.importDocument(path: path) { reply in
+            openingPhoto = false
+            guard let reply, reply.contains("\"ok\":true") else {
+                library.error = "Cannot open this photo: \(importError(reply))"
+                return
+            }
+            applyOpenedDocument(path)
+        }
+    }
+
+    private func applyOpenedDocument(_ path: String) {
+        navigation.projectPath = path.hasSuffix(".pcraft") ? path : nil
+        showActions = false
+        navigation.hasSession = true
+        navigation.editing = true
+        zoom = 1; panX = 0; panY = 0
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument()
+        refreshLayers()
+    }
+
+    private func importError(_ reply: String?) -> String {
+        guard let reply,
+              let data = reply.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let error = root["error"] as? String else { return "Please try again." }
+        return error
+    }
+
+    private func saveCurrentProject() {
+        let path = navigation.projectPath ?? library.root.appendingPathComponent("Projects")
+            .appendingPathComponent("Project-" + UUID().uuidString + ".pcraft").path
+        do {
+            try FileManager.default.createDirectory(at: URL(fileURLWithPath: path).deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            let result = path.withCString { pc_engine_save_pcraft_path($0) }
+            if result == 0 {
+                navigation.projectPath = path
+                refreshLayers()
+                let size = sharedCanvas.documentSize.split(separator: "×").compactMap { Int($0) }
+                library.recordProject(path,
+                                      width: size.first,
+                                      height: size.count > 1 ? size[1] : nil,
+                                      layers: layers.count)
+                engineStatus = "saved " + URL(fileURLWithPath: path).lastPathComponent
+            } else { engineStatus = "save failed: \(result)" }
+        } catch { engineStatus = "save failed: \(error.localizedDescription)" }
+    }
+
+    private func selectInspector(_ panel: EditorInspector?) {
+        if panel != nil {
+            // A panel changes the canvas viewport. End coordinate-based tools
+            // before resizing so their pending frame cannot use stale pixels.
+            cropMode = false
+            cropViewRect = .zero
+            cropInteraction = CropInteraction()
+            cropTransform = nil
+            moveMode = false
+            moveReady = false
+            dragging = false
+        }
+        showLayers = panel == .layers
+        showAdjust = panel == .adjust
+        showTransform = panel == .transform
+        if panel == nil { sharedCanvas.restoreNavigationProxy() }
+    }
+
+    private func undoDocument() {
+        sharedCanvas.enqueueHistoryChange("edit.undo") { reply in
+            engineStatus = reply ?? "undo failed"
+            refreshLayers()
+            if showHistory { refreshHistory() }
+        }
+    }
+
+    private func redoDocument() {
+        sharedCanvas.enqueueHistoryChange("edit.redo") { reply in
+            engineStatus = reply ?? "redo failed"
+            refreshLayers()
+            if showHistory { refreshHistory() }
+        }
+    }
+
+    /// Temporary panels replace one another. Two of them open at once leave
+    /// the lower one revealed when the upper one closes, and let a tap reach a
+    /// control the user cannot see.
+    private func guardPanelTap() {
+        panelTapGuard = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { panelTapGuard = false }
+    }
+
+    private func closeActions() {
+        guardPanelTap()
+        showActions = false
+    }
+
+    private func dismissPanels() {
+        cropMode = false
+        cropViewRect = .zero
+        if showText {
+            showText = false
+            sharedCanvas.restoreNavigationProxy()
+        }
+        if showAI {
+            showAI = false
+            sharedCanvas.restoreNavigationProxy()
+        }
+        if showHistory { closeHistory() }
+        showActions = false
+        selectInspector(nil)
+    }
+
+    private func toggleHistory() {
+        if showHistory { closeHistory(); return }
+        dismissPanels()
+        refreshHistory()
+        showHistory = true
+    }
+
+    private func closeHistory() {
+        guardPanelTap()
+        showHistory = false
+        sharedCanvas.restoreNavigationProxy()
+    }
+
+    private func refreshHistory() {
+        guard let reply = pc_engine_history() else { return }
+        defer { pc_engine_string_free(reply) }
+        if let snapshot = HistorySnapshot(reply: String(cString: reply)) {
+            historyRows = snapshot.rows
+        }
+    }
+
+    private func jumpHistory(to index: Int) {
+        guard !canvas.editorCommandBusy else { return }
+        let reply = "history.selectState".withCString { id in
+            "{\"state\":\(index)}".withCString { params in pc_engine_execute(id, params) }
+        }
+        guard let reply else { return }
+        defer { pc_engine_string_free(reply) }
+        let text = String(cString: reply)
+        if text.contains("\"ok\":true") {
+            engineStatus = "历史 · 第 \(index + 1) 步"
+            sharedCanvas.presentHistoryChange()
+            refreshLayers()
+        } else {
+            engineStatus = "历史跳转失败"
+        }
+        refreshHistory()
+    }
+
+    private func currentHistoryIndex() -> Int? {
+        guard let reply = pc_engine_history() else { return nil }
+        defer { pc_engine_string_free(reply) }
+        return HistorySnapshot(reply: String(cString: reply))?.current
+    }
+
+    /// ✕ puts the document back where it was when the panel opened.
+    private func closeAdjust(revert: Bool) {
+        defer {
+            adjustBaseline = nil
+            selectInspector(nil)
+        }
+        guard revert, let baseline = adjustBaseline,
+              let now = currentHistoryIndex(), now > baseline else { return }
+        jumpHistory(to: baseline)
+    }
+
+    private func closeTransform(revert: Bool) {
+        defer {
+            transformBaseline = nil
+            selectInspector(nil)
+        }
+        guard revert, let baseline = transformBaseline,
+              let now = currentHistoryIndex(), now > baseline else { return }
+        jumpHistory(to: baseline)
+    }
+
+    private var editorInspector: AnyView {
+        if cropMode {
+            return AnyView(EmptyView())
+        }
+        if showLayers {
+            return AnyView(LayersPanel(rows: layers, status: layerStatus,
+                close: { selectInspector(nil) },
+                run: { command, params in layerCommand(command, params) },
+                move: {
+                    selectInspector(nil)
+                    moveMode = true
+                    engineStatus = "移动：拖动画面里的图层"
+                },
+                showsHeader: false))
+        }
+        if showAdjust {
+            return AnyView(AdjustPanel(close: { closeAdjust(revert: true) },
+                run: { command, params in adjustCommand(command, params) },
+                hasFastPreview: { sharedCanvas.usesAdjustmentPreview },
+                showsHeader: false,
+                shownCategory: adjustCategory,
+                appliesToSelection: selectionActive))
+        }
+        if showTransform {
+            return AnyView(TransformPanel(
+                layerID: layers.first(where: { $0.active })?.id,
+                layerName: layers.first(where: { $0.active })?.name ?? "",
+                unavailableReason: layers.first(where: { $0.active })?.transformUnavailableReason
+                    ?? (layers.contains(where: { $0.active }) ? nil : "Select a layer first."),
+                close: { if !canvas.editorCommandBusy { selectInspector(nil) } },
+                run: { command, params in adjustCommand(command, params) },
+                runTransform: { params, completion in
+                    sharedCanvas.enqueueTransform(params: params) { reply in
+                        if reply?.contains("\"ok\":true") == true { refreshLayers() }
+                        completion(reply)
+                    }
+                },
+                showsHeader: false,
+                commander: transformCommander))
+        }
+        return AnyView(EmptyView())
+    }
+
+    private var mainContent: some View {
+        VStack(spacing: 0) {
+            EditorTopBar(title: navigation.projectPath.map {
+                    URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent
+                } ?? "PhotoCraft",
+                documentSize: canvas.documentSize,
+                undo: { undoDocument() },
+                redo: { redoDocument() },
+                history: { toggleHistory() },
+                back: { if !canvas.editorCommandBusy { leaveEditor() } },
+                files: {
+                    if !canvas.editorCommandBusy {
+                        dismissPanels()
+                        showActions = true
+                    }
+                },
+                layers: {
+                    if !canvas.editorCommandBusy { openLayersFromTopBar() }
+                })
+
+            AdaptiveWorkspace(showsInspector: showLayers || showAdjust || showTransform,
+                              overlaysCanvas: true,
+                              inspectorHeight: showLayers ? 300 : (showAdjust ? 180 : 200)) {
+                ZStack {
+                    AndroidNativeSurface(token: sharedCanvas.token, active: true, revision: revision)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .gesture(
+                        DragGesture(minimumDistance: 2)
+                            .onChanged { value in
+                                if cropMode {
+                                    let bounds = cropBounds
+                                    if cropInteraction.isIdle {
+                                        cropInteraction.begin(at: value.startLocation,
+                                                              rect: cropViewRect,
+                                                              within: bounds)
+                                    }
+                                    cropViewRect = cropInteraction.update(to: value.location, within: bounds)
+                                    return
+                                }
+                                if moveMode {
+                                    if !dragging {
+                                        dragging = true
+                                        moveBegan(at: value.startLocation)
+                                    }
+                                    moveDrag(value.translation)
+                                    return
+                                }
+                                if !dragging {
+                                    dragging = true
+                                    dragBaseX = panX
+                                    dragBaseY = panY
+                                }
+                                let scale = Float(sharedCanvas.pixelScale)
+                                panX = dragBaseX + Float(value.translation.width) * scale
+                                panY = dragBaseY + Float(value.translation.height) * scale
+                                sharedCanvas.setViewport(zoom: zoom, panX: panX, panY: panY)
+                            }
+                            .onEnded { _ in
+                                dragging = false
+                                if moveMode {
+                                    moveReady = false
+                                    refreshLayers()
+                                }
+                                if cropMode {
+                                    cropInteraction.end()
+                                    if cropViewRect.width < CropInteraction.minimumCreatedSize
+                                        || cropViewRect.height < CropInteraction.minimumCreatedSize {
+                                        cropViewRect = .zero
+                                    }
+                                }
+                            }
+                        )
+                    if let transform = aiTransform, !aiBoxes.isEmpty {
+                        AIBoxOverlay(boxes: aiBoxes, transform: transform)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .allowsHitTesting(false)
+                    }
+                    if let transform = aiTransform, !aiPoints.isEmpty {
+                        AIPoseOverlay(points: aiPoints, transform: transform)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .allowsHitTesting(false)
+                    }
+                    if cropMode {
+                        CropOverlay(rect: cropViewRect, sizeText: cropSizeText)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .allowsHitTesting(false)
+                    }
+                    CompareButton(press: { _ = sharedCanvas.beginCompare() },
+                                  release: { sharedCanvas.endCompare() })
+                        .padding(12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    if selectionActive && !showAI {
+                        SelectionScopeChip(clear: { clearSelection() })
+                            .padding(.top, 12)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } inspector: {
+                editorInspector
+            }
+
+            if isEditSession {
+                EditorEditHead(
+                    closeLabel: footCloseLabel,
+                    close: footClose,
+                    doneLabel: footDoneLabel,
+                    done: footDone,
+                    doneEnabled: cropMode ? cropCanApply : true,
+                    caption: footCaption,
+                    entries: footEntries,
+                    selectedEntry: footEntrySelection,
+                    onSelectEntry: selectFootEntry)
+                    .disabled(canvas.editorCommandBusy)
+            } else {
+                EditorToolBar(active: nil, select: selectGroup)
+                    .disabled(canvas.editorCommandBusy)
+            }
+
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(MobileStyle.canvas)
+    }
+
+    private var isEditSession: Bool {
+        showAdjust || cropMode || showLayers || showTransform || moveMode
+    }
+
+    private var cropCanApply: Bool {
+        cropViewRect.width >= CropInteraction.minimumCreatedSize
+            && cropViewRect.height >= CropInteraction.minimumCreatedSize
+    }
+
+    private var footEntries: [EditorGroupEntry] {
+        if cropMode || showTransform { return EditorGroup.edit.entries }
+        if showAdjust { return EditorGroup.color.entries }
+        return []
+    }
+
+    private var footEntrySelection: Int? {
+        if cropMode { return 0 }
+        if showTransform { return 1 }
+        if showAdjust {
+            switch adjustCategory {
+            case .light: return 0
+            case .color: return 1
+            case .lightFix: return 3
+            }
+        }
+        return nil
+    }
+
+    private func selectFootEntry(_ index: Int) {
+        if cropMode || showTransform {
+            if index == 0, !cropMode {
+                if showTransform {
+                    transformCommander.apply?()
+                    closeTransform(revert: false)
+                }
+                DispatchQueue.main.async { beginCrop() }
+            } else if index == 1, !showTransform {
+                if cropMode { cancelCrop() }
+                refreshLayers()
+                transformBaseline = currentHistoryIndex()
+                DispatchQueue.main.async { selectInspector(.transform) }
+            }
+            return
+        }
+        if showAdjust {
+            if index == 0 { adjustCategory = .light }
+            if index == 1 { adjustCategory = .color }
+            if index == 3 { adjustCategory = .lightFix }
+        }
+    }
+
+    private func selectGroup(_ group: EditorGroup) {
+        switch group {
+        case .edit:
+            moveMode = false
+            beginCrop()
+        case .selection:
+            dismissPanels()
+            refreshLayers()
+            showAI = true
+        case .color:
+            refreshLayers()
+            adjustBaseline = currentHistoryIndex()
+            adjustCategory = .light
+            DispatchQueue.main.async { selectInspector(.adjust) }
+        case .text:
+            dismissPanels()
+            showText = true
+        default:
+            break
+        }
+    }
+
+    /// Drops the scope from outside the selection panel (the canvas chip).
+    private func clearSelection() {
+        if let reply = "select.deselect".withCString({ id in "{}".withCString { pc_engine_execute(id, $0) } }) {
+            pc_engine_string_free(reply)
+        }
+        selectionActive = false
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument(previewLongEdge: 1024)
+    }
+
+    private func openLayersFromTopBar() {
+        if cropMode { cancelCrop() }
+        if showAdjust { closeAdjust(revert: false) }
+        if showTransform {
+            transformCommander.apply?()
+            closeTransform(revert: false)
+        }
+        moveMode = false
+        refreshLayers()
+        DispatchQueue.main.async { selectInspector(.layers) }
+    }
+
+    private func footClose() {
+        if moveMode {
+            moveMode = false
+            engineStatus = "移动关闭"
+        } else if cropMode {
+            cancelCrop()
+        } else if showAdjust {
+            closeAdjust(revert: true)
+        } else if showTransform {
+            closeTransform(revert: true)
+        } else {
+            selectInspector(nil)
+        }
+    }
+
+    private var footCloseLabel: String {
+        if moveMode { return "退出移动" }
+        if cropMode { return "取消" }
+        if showAdjust { return "收起" }
+        if showLayers { return "关闭图层" }
+        return "取消变换"
+    }
+
+    private var footCaption: String? {
+        if moveMode { return "拖动画面里的图层" }
+        if cropMode { return cropSizeText }
+        if showLayers { return "图层 \(layers.count)" }
+        return nil
+    }
+
+    private var footDoneLabel: String? {
+        if cropMode { return "应用裁切" }
+        if showAdjust { return "完成调整" }
+        if showTransform { return "应用变换" }
+        return nil
+    }
+
+    private var footDone: (() -> Void)? {
+        if cropMode { return { applyCrop() } }
+        if showAdjust { return { closeAdjust(revert: false) } }
+        if showTransform {
+            return {
+                transformCommander.apply?()
+                closeTransform(revert: false)
+            }
+        }
+        return nil
+    }
+
+    private var statusLine: String {
+        var text = engineStatus
+        if !aiBoxes.isEmpty {
+            text += " · AI \(aiBoxes.count) boxes"
+        }
+        if !aiPoints.isEmpty {
+            text += " · \(aiPoints.count) points"
+        }
+        if aiTransform == nil && !aiBoxes.isEmpty {
+            text += " · \(ViewTransform.lastError)"
+        }
+        return text
+    }
+
+    /// Document-pixel size of the frame the finger is drawing.
+    @MainActor
+    private var cropSizeText: String {
+        guard let transform = cropTransform, cropViewRect.width >= 1 else { return "拖出裁切范围" }
+        let r = cropDocumentRect(transform)
+        return "\(Int(r.width.rounded())) × \(Int(r.height.rounded())) px"
+    }
+
+    @MainActor
+    private func cropDocumentRect(_ transform: ViewTransform) -> CGRect {
+        let r = transform.documentRect(
+            viewRect: cropViewRect,
+            pointScale: sharedCanvas.pixelScale
+        )
+        let x0 = max(0, min(transform.docWidth, r.minX))
+        let y0 = max(0, min(transform.docHeight, r.minY))
+        let x1 = max(0, min(transform.docWidth, r.maxX))
+        let y1 = max(0, min(transform.docHeight, r.maxY))
+        return CGRect(x: min(x0, x1), y: min(y0, y1),
+                      width: abs(x1 - x0), height: abs(y1 - y0))
+    }
+
+    @MainActor
+    private func beginCrop() {
+        // The transform must be read while the surface is attached; the demo
+        // never detaches it for the crop frame.
+        cropTransform = ViewTransform.load()
+        cropViewRect = .zero
+        cropInteraction = CropInteraction()
+        cropMode = cropTransform != nil
+        if cropMode {
+            showLayers = false
+            showTransform = false
+            showAdjust = false
+        }
+        engineStatus = cropMode ? "裁切：在画面上拖出范围" : "裁切：未取得视图变换"
+    }
+
+    @MainActor
+    private func cancelCrop() {
+        cropMode = false
+        cropViewRect = .zero
+        cropInteraction = CropInteraction()
+        cropTransform = nil
+        engineStatus = "裁切已取消"
+    }
+
+    /// Canvas points the crop rectangle is clamped to. The engine reports the
+    /// surface in device pixels; gestures arrive in points.
+    @MainActor
+    private var cropBounds: CGRect {
+        guard let transform = cropTransform, sharedCanvas.pixelScale > 0 else { return .zero }
+        return CGRect(x: 0, y: 0,
+                      width: transform.surfaceWidth / sharedCanvas.pixelScale,
+                      height: transform.surfaceHeight / sharedCanvas.pixelScale)
+    }
+
+    /// Start a move gesture: pick the topmost visible layer under the finger
+    /// and make it the one the drag translates.
+    @MainActor
+    private func moveBegan(at start: CGPoint) {
+        guard let transform = ViewTransform.load(), transform.scale > 0 else {
+            engineStatus = "移动：未取得视图变换"
+            moveReady = false
+            return
+        }
+        moveTransform = transform
+        moveSentX = 0
+        moveSentY = 0
+        moveKey = "move:\(Int(Date().timeIntervalSince1970 * 1000))"
+        moveReady = true
+        refreshLayers()
+        let scale = sharedCanvas.pixelScale
+        let x = (Double(start.x) * scale - transform.originX) / transform.scale
+        let y = (Double(start.y) * scale - transform.originY) / transform.scale
+        let hit = layers.first { row in
+            guard row.visible, let bounds = row.bounds else { return false }
+            return bounds.contains(CGPoint(x: x, y: y))
+        }
+        if let hit {
+            _ = executeFull("layer.select", "{\"layer\":\(hit.id)}")
+            engineStatus = "移动：\(hit.name)"
+        }
+    }
+
+    /// Translate the active layer by the part of the drag not sent yet, under
+    /// one coalescing key so the whole gesture is a single undo step.
+    @MainActor
+    private func moveDrag(_ translation: CGSize) {
+        guard moveReady, let transform = moveTransform, transform.scale > 0 else { return }
+        let scale = sharedCanvas.pixelScale
+        let totalX = Int((Double(translation.width) * scale / transform.scale).rounded())
+        let totalY = Int((Double(translation.height) * scale / transform.scale).rounded())
+        let dx = totalX - moveSentX
+        let dy = totalY - moveSentY
+        guard dx != 0 || dy != 0 else { return }
+        moveSentX = totalX
+        moveSentY = totalY
+        _ = executeFull("layer.translate", "{\"dx\":\(dx),\"dy\":\(dy),\"coalesce\":\"\(moveKey)\"}")
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument()
+    }
+
+    @MainActor
+    private func applyCrop() {
+        guard let transform = cropTransform else {
+            engineStatus = "裁切：未取得视图变换"
+            return
+        }
+        let r = cropDocumentRect(transform)
+        let x = Int(r.minX.rounded())
+        let y = Int(r.minY.rounded())
+        let w = Int(r.width.rounded())
+        let h = Int(r.height.rounded())
+        guard w > 0, h > 0 else {
+            engineStatus = "裁切：先拖出范围"
+            return
+        }
+        let params = "{\"x\":\(x),\"y\":\(y),\"width\":\(w),\"height\":\(h)}"
+        engineStatus = runCommand("image.crop", params)
+        if engineStatus.contains("\"ok\":true") {
+            sharedCanvas.noteDocumentSize(width: UInt32(w), height: UInt32(h))
+        }
+        sharedCanvas.noteDocumentChanged()
+        zoom = 1
+        panX = 0
+        panY = 0
+        sharedCanvas.setViewport(zoom: 1)
+        sharedCanvas.presentDocument()
+        cropMode = false
+        cropViewRect = .zero
+        cropInteraction = CropInteraction()
+        cropTransform = nil
+        sharedCanvas.refreshDocumentSize()
+    }
+
+    @MainActor
+    private func refreshLayers() {
+        sharedCanvas.refreshDocumentSize()
+        guard let reply = executeFull("layer.list", "{\"flat\":true}") else {
+            layerStatus = "layer.list returned nil"
+            return
+        }
+        guard let data = reply.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (root["ok"] as? Bool) == true,
+              let result = root["result"] as? [String: Any],
+              let rows = result["layers"] as? [[String: Any]] else {
+            layerStatus = String(reply.prefix(120))
+            return
+        }
+        layers = rows.compactMap { row in
+            guard let id = row["id"] as? Int else { return nil }
+            return LayerRow(
+                id: id,
+                name: row["name"] as? String ?? "?",
+                kind: row["kind"] as? String ?? "?",
+                visible: row["visible"] as? Bool ?? true,
+                active: row["active"] as? Bool ?? false,
+                depth: row["depth"] as? Int ?? 0,
+                opacity: row["opacity"] as? Double ?? 1,
+                blend: row["blend"] as? String ?? "normal",
+                locked: row["locked"] as? Bool ?? false,
+                bounds: (row["bounds"] as? [Double]).flatMap { b in
+                    b.count == 4 ? CGRect(x: b[0], y: b[1], width: b[2], height: b[3]) : nil
+                }
+            )
+        }
+        layerStatus = "\(layers.count) layers"
+    }
+
+    @MainActor
+    private func adjustCommand(_ command: String, _ params: String) -> String? {
+        let brightnessContrast = command == "layer.newAdjustmentLayer.brightnessContrast"
+            || (command == "layer.setAdjustment" && params.contains("\"brightness\":"))
+        let reducedPreview = brightnessContrast || command == "edit.transform"
+        let reply = executeFull(command, params, keepFrame: reducedPreview)
+        if let reply, !reply.contains("\"ok\":true") {
+            layerStatus = String(reply.prefix(120))
+        }
+        if let reply, reply.contains("\"ok\":true") {
+            if reducedPreview, sharedCanvas.requestAdjustmentPreview(longEdge: 1024) {
+                if command != "layer.setAdjustment" { refreshLayers() }
+                return reply
+            }
+            sharedCanvas.noteDocumentChanged()
+            sharedCanvas.presentDocument(previewLongEdge: 1024)
+        }
+        refreshLayers()
+        return reply
+    }
+
+    private func layerCommand(_ command: String, _ params: String) {
+        let reply = executeFull(command, params) ?? "nil"
+        if !reply.contains("\"ok\":true") {
+            layerStatus = String(reply.prefix(100))
+        }
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument()
+        refreshLayers()
+        if reply.contains("\"ok\":true") {
+            layerStatus = "\(command) · \(layers.count) layers"
+        }
+    }
+
+    @MainActor
+    private func executeFull(_ command: String, _ params: String, keepFrame: Bool = false) -> String? {
+        guard sharedCanvas.ensureDocument() else { return nil }
+        return command.withCString { command in
+            params.withCString { params in
+                let reply = keepFrame ? pc_engine_execute_preserving_frame(command, params) : pc_engine_execute(command, params)
+                guard let text = reply else { return nil }
+                defer { pc_engine_string_free(text) }
+                return String(cString: text)
+            }
+        }
+    }
+
+    @MainActor
+    /// Render the document to a JPEG in the app's cache and hand it to the
+    /// activity, which inserts it into MediaStore. The engine session is
+    /// thread-local, so the render runs on this main thread.
+    private func exportImage() {
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("Exports", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        } catch {
+            engineStatus = "导出失败：\(error.localizedDescription)"
+            return
+        }
+        let path = dir.appendingPathComponent("export-\(Int(Date().timeIntervalSince1970 * 1000)).jpg").path
+        let bytes = path.withCString { pc_engine_export_jpeg($0) }
+        guard bytes > 0 else {
+            engineStatus = "导出失败：Jpeg \(bytes)"
+            return
+        }
+        let published = path.withCString { pc_android_publish_image($0) }
+        engineStatus = published == 0
+            ? "已导出到相册 · \(bytes / 1024) KB"
+            : "导出失败：相册 \(published) · \(path)"
+    }
+
+    private func runEngineSmoke(command: String) -> String {
+        guard sharedCanvas.ensureDocument() else { return "engine create failed" }
+        let result = command.withCString { command in
+            "{}".withCString { params in
+                guard let text = pc_engine_execute(command, params) else {
+                    return "engine returned no result"
+                }
+                defer { pc_engine_string_free(text) }
+                return String(cString: text)
+            }
+        }
+        return result.count > 160 ? String(result.prefix(160)) + "…" : result
+    }
+
+    @MainActor
+    private func runPcraftRoundtrip() -> String {
+        guard sharedCanvas.ensureDocument() else { return "engine create failed" }
+        guard let text = pc_engine_pcraft_roundtrip() else { return "roundtrip returned nil" }
+        defer { pc_engine_string_free(text) }
+        let result = String(cString: text)
+        return result.count > 180 ? String(result.prefix(180)) + "…" : result
+    }
+
+    @MainActor
+    private func runCommand(_ command: String, _ params: String) -> String {
+        guard sharedCanvas.ensureDocument() else { return "engine create failed" }
+        let result = command.withCString { command in
+            params.withCString { params in
+                guard let text = pc_engine_execute(command, params) else {
+                    return "engine returned no result"
+                }
+                defer { pc_engine_string_free(text) }
+                return String(cString: text)
+            }
+        }
+        return result.count > 140 ? String(result.prefix(140)) + "…" : result
+    }
+
+    @MainActor
+    private func runRenderProbe() -> String {
+        guard sharedCanvas.ensureDocument() else { return "engine create failed" }
+        guard let text = pc_engine_render_probe() else { return "render probe returned nil" }
+        defer { pc_engine_string_free(text) }
+        let result = String(cString: text)
+        return result.count > 200 ? String(result.prefix(200)) + "…" : result
+    }
+
+    @MainActor
+    private func showDocument() -> String {
+        guard sharedCanvas.ensureDocument() else { return "engine create failed" }
+        sharedCanvas.presentDocument()
+        return "engine present queued (zero readback)"
+    }
+}
+
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeCreate")
+public func photocraftNativeCreate(_ env: UnsafeMutableRawPointer?, _ activity: UnsafeMutableRawPointer?,
+                                  _ root: UnsafeMutableRawPointer?, _ editor: UInt8) -> Int64 {
+    guard let chars = photocraft_jstring_utf8(env, root) else { return 0 }
+    defer { photocraft_jstring_release(env, root, chars) }
+    let library = MobileLibrary(root: URL(fileURLWithPath: String(cString: chars)))
+    androidLibrary = library
+    androidNavigation.editing = editor != 0
+    androidNavigation.hasSession = false
+    androidBatch.outputRoot = library.root.appendingPathComponent("BatchResults").path
+    return AndroidHost.retain(root: AnyView(PhotoCraftDemoView(library: library)))
+}
+
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeNavigateBack")
+public func photocraftNativeNavigateBack(_ env: UnsafeMutableRawPointer?, _ activity: UnsafeMutableRawPointer?) -> UInt8 {
+    androidBack?() == true ? 1 : 0
+}
+
+// The JNI entries live in the C shim; Swift exports the Java_* names because
+// the shim archive is linked with -exclude-libs and its symbols stay local.
+@_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeAiBridgeInit")
+public func photocraftAiBridgeInit(_ env: UnsafeMutableRawPointer?, _ activity: UnsafeMutableRawPointer?) {
+    pc_jni_ai_init(env, activity)
+}
+
+@_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeAiSnapshotInfo")
+public func photocraftAiSnapshotInfo(_ env: UnsafeMutableRawPointer?, _ self: UnsafeMutableRawPointer?) -> Int64 {
+    pc_jni_ai_snapshot_info()
+}
+
+@_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeAiSnapshotInto")
+public func photocraftAiSnapshotInto(_ env: UnsafeMutableRawPointer?, _ self: UnsafeMutableRawPointer?,
+                                     _ handle: Int64, _ out: UnsafeMutableRawPointer?) -> Int32 {
+    pc_jni_ai_snapshot_into(env, out)
+}
+
+@_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeAiComplete")
+public func photocraftAiComplete(_ env: UnsafeMutableRawPointer?, _ self: UnsafeMutableRawPointer?,
+                                 _ job: Int64, _ json: UnsafeMutableRawPointer?) {
+    pc_jni_ai_complete(env, job, json)
+}
+
+@_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeAiCompleteMask")
+public func photocraftAiCompleteMask(_ env: UnsafeMutableRawPointer?, _ self: UnsafeMutableRawPointer?,
+                                     _ job: Int64, _ width: Int32, _ height: Int32,
+                                     _ gray: UnsafeMutableRawPointer?) {
+    pc_jni_ai_complete_mask(env, job, width, height, gray)
+}
+
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeAiApplyMask")
+public func photocraftAiApplyMask(_ env: UnsafeMutableRawPointer?, _ self: UnsafeMutableRawPointer?,
+                                  _ job: Int64) -> Int32 {
+    let result = pc_jni_ai_apply_mask(job)
+    if result == 0 {
+        sharedCanvas.presentDocument()
+    }
+    return result
+}
+
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeAiApplySelection")
+public func photocraftAiApplySelection(_ env: UnsafeMutableRawPointer?, _ self: UnsafeMutableRawPointer?,
+                                       _ job: Int64) -> Int32 {
+    let result = pc_jni_ai_apply_selection(job)
+    if result == 0 {
+        sharedCanvas.presentDocument()
+    }
+    return result
+}
+
+/// Starts the subject job from a Kotlin test hook; the panel's Subject button
+/// uses the same C ABI path.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeStartSubject")
+public func photocraftNativeStartSubject(_ env: UnsafeMutableRawPointer?,
+                                         _ self: UnsafeMutableRawPointer?) -> Int64 {
+    let job = "subject".withCString { name in
+        "{\"backend\":\"platform\"}".withCString { params in pc_ai_job_start(name, params) }
+    }
+    guard job > 0 else { return job }
+    _ = "subject".withCString { pc_ai_bridge_run(job, $0) }
+    return job
+}
+
+@_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeAiFail")
+public func photocraftAiFail(_ env: UnsafeMutableRawPointer?, _ self: UnsafeMutableRawPointer?,
+                             _ job: Int64, _ message: UnsafeMutableRawPointer?) {
+    pc_jni_ai_fail(env, job, message)
+}
+
+/// Kotlin hands over the SAF document's file descriptor; the engine reads it
+/// through a duplicate, with no cache copy and no invented path.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativePickedDocumentFd")
+public func photocraftNativePickedDocumentFd(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?,
+    _ fd: Int32
+) -> Int32 {
+    guard sharedCanvas.ensureDocument() else { return -1 }
+    let result = pc_engine_open_pcraft_fd(fd)
+    if result == 0 {
+        androidNavigation.projectPath = nil
+        androidNavigation.editing = true
+        androidNavigation.hasSession = true
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument()
+    }
+    return result
+}
+
+/// Kotlin hands over a SAF descriptor for a foreign file (PSD/PSB/photo) and
+/// the shared importer makes it the active document.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeImportFd")
+public func photocraftNativeImportFd(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?,
+    _ fd: Int32
+) -> Int32 {
+    guard sharedCanvas.ensureDocument() else { return -1 }
+    let result = pc_engine_import_fd(fd)
+    if result == 0 {
+        androidNavigation.projectPath = nil
+        androidNavigation.editing = true
+        androidNavigation.hasSession = true
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument()
+    }
+    return result
+}
+
+/// The same descriptor import after the person approved the pixel estimate.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeImportFdApproved")
+public func photocraftNativeImportFdApproved(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?,
+    _ fd: Int32
+) -> Int32 {
+    guard sharedCanvas.ensureDocument() else { return -1 }
+    let result = pc_engine_import_fd_approved(fd)
+    if result == 0 {
+        androidNavigation.projectPath = nil
+        androidNavigation.editing = true
+        androidNavigation.hasSession = true
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument()
+    }
+    return result
+}
+
+/// The estimate behind the last refused import, or 0. Returning a number keeps
+/// the JNI boundary free of jstring handling; Kotlin builds the dialog copy.
+@_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeImportApprovalRequired")
+public func photocraftNativeImportApprovalRequired(_ env: UnsafeMutableRawPointer?,
+                                                   _ self: UnsafeMutableRawPointer?) -> Int64 {
+    guard let text = pc_engine_import_approval() else { return 0 }
+    defer { pc_engine_string_free(text) }
+    let raw = String(cString: text)
+    guard let data = raw.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          object["pending"] as? Bool == true,
+          let required = object["required"] as? NSNumber else { return 0 }
+    return required.int64Value
+}
+
+/// The capacity probe's two halves: save the active document to a scratch
+/// bundle, then reopen that same bundle. No path crosses the JNI boundary.
+private var capacityScratchPath: String {
+    (NSTemporaryDirectory() as NSString).appendingPathComponent("capacity-out.pcraft")
+}
+
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeCapacitySave")
+public func photocraftNativeCapacitySave(_ env: UnsafeMutableRawPointer?,
+                                         _ self: UnsafeMutableRawPointer?) -> Int64 {
+    let path = capacityScratchPath
+    try? FileManager.default.removeItem(atPath: path)
+    let result = path.withCString { pc_engine_save_pcraft_path($0) }
+    guard result == 0 else { return -1 }
+    let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0
+    return Int64(size)
+}
+
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeCapacityReopen")
+public func photocraftNativeCapacityReopen(_ env: UnsafeMutableRawPointer?,
+                                           _ self: UnsafeMutableRawPointer?) -> Int32 {
+    let result = capacityScratchPath.withCString { pc_engine_open_pcraft_path($0) }
+    if result == 0 { sharedCanvas.presentDocument() }
+    return result
+}
+
+/// Kotlin hands over the SAF `CreateDocument` descriptor; Rust writes the
+/// `.pcraft` bytes through a duplicate of it.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeSavePcraftFd")
+public func photocraftNativeSavePcraftFd(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?,
+    _ fd: Int32
+) -> Int32 {
+    let result = pc_engine_save_pcraft_fd(fd)
+    if result == 0 {
+        print("PhotoCraft save ok")
+    }
+    return result
+}
+
+/// Deliberate native crash inside the Rust library (S1-12).
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeCrashRust")
+public func photocraftNativeCrashRust(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?
+) -> Int32 {
+    pc_engine_crash_probe()
+    return 0
+}
+
+/// Run a deliberate panic inside the command path and report whether the
+/// FFI containment turned it into a JSON error (S1-04).
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativePanicRust")
+public func photocraftNativePanicRust(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?
+) -> Int32 {
+    let text = "debug.panic".withCString { id in
+        "{}".withCString { params in pc_engine_execute(id, params) }
+    }
+    guard let text else { return -1 }
+    defer { pc_engine_string_free(text) }
+    let reply = String(cString: text)
+    print("PhotoCraft panic probe: \(reply)")
+    return reply.contains("engine panicked") ? 1 : 0
+}
+
+/// Test hook: run one engine command from the JVM and log the reply. The
+/// layers-panel script uses it so a device run leaves evidence in logcat.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeExecute")
+public func photocraftNativeExecute(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?,
+    _ command: UnsafeMutableRawPointer?,
+    _ params: UnsafeMutableRawPointer?
+) -> Int32 {
+    guard let cmd = photocraft_jstring_utf8(env, command),
+          let par = photocraft_jstring_utf8(env, params) else { return -2 }
+    defer {
+        photocraft_jstring_release(env, command, cmd)
+        photocraft_jstring_release(env, params, par)
+    }
+    guard let reply = pc_engine_execute(cmd, par) else { return -1 }
+    defer { pc_engine_string_free(reply) }
+    let text = String(cString: reply)
+    _ = text.withCString { pc_ime_log($0) }
+    print("PhotoCraftExecute \(cmd): \(text.prefix(400))")
+    if pc_engine_proxy_ready() == 0 {
+        sharedCanvas.presentEngineChange()
+    }
+    return text.contains("\"ok\":true") ? 0 : 1
+}
+
+/// Deliberate Swift trap for the symbolication test (S1-12).
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeCrashSwift")
+public func photocraftNativeCrashSwift(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?
+) -> Int32 {
+    let missing: Int32? = nil
+    return missing!
+}
+
+/// Camera-page album import: place a file copied from the picked URI into
+/// the open project as a layer. Same journaled path as a capture, so the
+/// project is never replaced by the picked photo.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativePlaceEmbedded")
+public func photocraftNativePlaceEmbedded(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?,
+    _ path: UnsafeMutableRawPointer?
+) -> UInt8 {
+    guard let chars = photocraft_jstring_utf8(env, path) else { return 0 }
+    defer { photocraft_jstring_release(env, path, chars) }
+    let params = "{\"path\":\(cameraJSONString(String(cString: chars)))}"
+    let reply = "file.placeEmbedded".withCString { id in
+        params.withCString { pc_engine_execute(id, $0) }
+    }
+    guard let reply else { return 0 }
+    defer { pc_engine_string_free(reply) }
+    let ok = String(cString: reply).contains("\"ok\":true")
+    if ok {
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument()
+    }
+    return ok ? 1 : 0
+}
+
+/// Test hook: import a PSD/PSB or photo from a path and present it.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeImportPath")
+public func photocraftNativeImportPath(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?,
+    _ path: UnsafeMutableRawPointer?
+) -> Int32 {
+    guard let chars = photocraft_jstring_utf8(env, path) else { return -2 }
+    defer { photocraft_jstring_release(env, path, chars) }
+    let result = pc_engine_import_path(chars)
+    if result == 0 {
+        sharedCanvas.noteDocumentChanged()
+        sharedCanvas.presentDocument()
+    }
+    return result
+}
+
+/// Test hook: composited pixels of the active document, as the render probe
+/// reports them. Lets a device script prove a slider changed the canvas.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeRenderProbe")
+public func photocraftNativeRenderProbe(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?
+) -> UnsafeMutableRawPointer? {
+    guard let text = pc_engine_render_probe() else { return nil }
+    defer { pc_engine_string_free(text) }
+    return photocraft_jstring_new(env, text)
+}
+
+/// Length of the newest live-view JPEG, or 0 before the first frame. A headless
+/// Wi-Fi check reads this twice to prove the stream is delivering, not just on.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeLiveFrameBytes")
+public func photocraftNativeLiveFrameBytes(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?
+) -> Int32 {
+    let needed = pc_camera_live_frame(nil, 0)
+    let bytes = needed < 0 ? -needed : needed
+    return Int32(min(bytes, Int64(Int32.max)))
+}
+
+/// Same dispatch as `nativeExecute`, but hands the reply back so a headless
+/// harness can log the JSON (camera state, layer rows) without the UI.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeExecuteText")
+public func photocraftNativeExecuteText(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?,
+    _ command: UnsafeMutableRawPointer?,
+    _ params: UnsafeMutableRawPointer?
+) -> UnsafeMutableRawPointer? {
+    guard let cmd = photocraft_jstring_utf8(env, command),
+          let par = photocraft_jstring_utf8(env, params) else { return nil }
+    defer {
+        photocraft_jstring_release(env, command, cmd)
+        photocraft_jstring_release(env, params, par)
+    }
+    guard let reply = pc_engine_execute(cmd, par) else { return nil }
+    defer { pc_engine_string_free(reply) }
+    return photocraft_jstring_new(env, reply)
+}
+
+/// Kept for regression: opens a real path (tests and host tools).
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativePickedDocument")
+public func photocraftNativePickedDocument(
+    _ env: UnsafeMutableRawPointer?,
+    _ activity: UnsafeMutableRawPointer?,
+    _ path: UnsafeMutableRawPointer?
+) -> Int32 {
+    guard let chars = photocraft_jstring_utf8(env, path) else { return -2 }
+    defer { photocraft_jstring_release(env, path, chars) }
+    let result = pc_engine_open_pcraft_path(chars)
+    if result == 0 {
+        sharedCanvas.presentDocument()
+    }
+    return result
+}
+
+/// Receives app-owned paths after the scoped Android picker finishes copying.
+@MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeBatchPicked")
+public func photocraftNativeBatchPicked(
+    _ env: UnsafeMutableRawPointer?, _ activity: UnsafeMutableRawPointer?,
+    _ payload: UnsafeMutableRawPointer?
+) {
+    guard let chars = photocraft_jstring_utf8(env, payload) else { return }
+    defer { photocraft_jstring_release(env, payload, chars) }
+    guard let data = String(cString: chars).data(using: .utf8),
+          let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let paths = value["paths"] as? [String] else {
+        androidBatch.receive([], error: "Cannot read the selected photo list.")
+        return
+    }
+    if value["library"] as? Bool == true {
+        androidLibrary?.importing = false
+        androidLibrary?.add(paths)
+        if let error = value["error"] as? String, !error.isEmpty { androidLibrary?.error = error }
+    } else {
+        androidBatch.outputRoot = value["output"] as? String ?? androidBatch.outputRoot
+        androidBatch.receive(paths, error: value["error"] as? String ?? "")
+    }
+}

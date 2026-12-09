@@ -59,6 +59,11 @@ even when Swift asks for `scaledToFill`; bridge propagation needs a separate
 fix. Files overlay accessibility, project covers/metadata, camera results and
 session navigation, history jump and press-to-compare remain open.
 
+Project metadata cards, the history jump, press-to-compare and the camera
+connection's batch entry landed in [S41](S41-history-compare-projects.md);
+project covers, the tether review layout and the remaining panel visuals stay
+open.
+
 Rotation/continuous-zoom latency is unprofiled and unresolved. The Android
 rotation artifact is a separate observed correctness problem, not evidence of
 its latency cause. Physical foldable transitions and process recreation still

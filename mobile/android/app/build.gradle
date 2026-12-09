@@ -1,0 +1,78 @@
+plugins {
+    id 'com.android.application' version '9.0.1'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
+}
+
+def swiftLibraries = layout.buildDirectory.dir('generated/swift-jni')
+def abis = providers.gradleProperty('androidAbis').orElse('arm64-v8a,x86_64').get().split(',')
+
+android {
+    namespace = 'dev.photocraft.mobile'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'dev.photocraft.mobile'
+        minSdk = 23
+        targetSdk = 36
+        ndk.abiFilters.addAll(abis)
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    signingConfigs {
+        // Local release measurement only; replace with a real keystore for shipping.
+        release {
+            storeFile file(System.getProperty('user.home') + '/.android/debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    sourceSets.main {
+        kotlin.srcDir '../../../../crossswift/Sources/SwiftUIAndroid/Kotlin'
+        jniLibs.srcDir swiftLibraries.get().asFile
+    }
+}
+
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2026.03.01')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.11.0'
+    implementation 'androidx.window:window:1.5.1'
+    testImplementation 'junit:junit:4.13.2'
+    implementation 'androidx.navigation:navigation-compose:2.9.7'
+    implementation 'androidx.camera:camera-core:1.5.0'
+    implementation 'androidx.camera:camera-camera2:1.5.0'
+    implementation 'androidx.camera:camera-lifecycle:1.5.0'
+    // Bundled on-device models: no Google Play services dependency.
+    implementation 'com.google.mlkit:face-detection:16.1.7'
+    implementation 'com.google.mlkit:pose-detection:18.0.0-beta5'
+    implementation 'com.google.mlkit:pose-detection-accurate:18.0.0-beta5'
+    implementation 'com.google.mlkit:segmentation-selfie:16.0.0-beta6'
+}
+
+def buildSwift = tasks.register('buildSwift', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'bash', 'build-swift.sh', swiftLibraries.get().asFile.absolutePath, *abis
+}
+
+tasks.named('preBuild') {
+    dependsOn buildSwift
+}

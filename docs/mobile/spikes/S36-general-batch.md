@@ -11,9 +11,9 @@ and masks may also be steps. A model is not required for ordinary adjustments.
 Local results must be computed independently for each photo. Never reuse the
 first photo's pixel mask on another photo.
 
-The current v3 prototype is the design baseline at
-`docs/mobile/prototypes/product-v3/index.html`. Historical spike records describe
-experiments and do not replace that product design.
+The current product proposal is v4.1, awaiting review at
+`docs/mobile/prototypes/product/index.html`. This spike records the implementation
+slice against the earlier v3 direction; it does not establish v4.1 acceptance.
 
 ## Implemented slice
 

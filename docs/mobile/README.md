@@ -2,7 +2,7 @@
 
 **Status:** Draft, active
 **Last updated:** 2026-12-06
-**Current gate:** G7 — mobile product shell, following the canonical [v3 prototype](prototypes/product-v3/README.md). iOS and Android share the Rust engine and Swift editor panels. General batch processing has an initial export-copy implementation ([S36](spikes/S36-general-batch.md)); the adaptive editor workspace uses current window bounds with an initial Android hinge-safe region ([S37](spikes/S37-adaptive-workspace.md)). Gallery, capture-results navigation, history/compare and complete batch workflows remain open. Earlier vertical slices and hardware evidence are retained in the spike records; current rotation/pinch performance and real foldable behavior still need hardware acceptance.
+**Current gate:** G7 — mobile product shell, with the [v4.1 product prototype](prototypes/product/README.md) now awaiting review (2026-12-07; implementation acceptance remains separate). iOS and Android share the Rust engine and Swift editor panels. General batch processing has an initial export-copy implementation ([S36](spikes/S36-general-batch.md)); the adaptive editor workspace uses current window bounds with an initial Android hinge-safe region ([S37](spikes/S37-adaptive-workspace.md)). Gallery, capture-results navigation, history/compare and complete batch workflows remain open. Earlier vertical slices and hardware evidence are retained in the spike records; current rotation/pinch performance and real foldable behavior still need hardware acceptance.
 **Owner:** TBD
 
 > 中文摘要：iOS 用 Apple 原生 SwiftUI，Android/Harmony 用 CrossSwift；Rust engine 通过 C ABI 暴露命令、事件、job 和渲染；画布走原生 surface；平台服务和 AI 仍然是每 OS 的薄插件；桌面 egui/craft 不动。Android 与 iOS 竖切均已跑通（真文档、编辑、撤销），接下来补平台能力，Harmony 最后。
@@ -85,6 +85,9 @@ Measured or checked on 2026-12-04:
 
 ## Decisions
 
+The [Android interactive performance baseline](spikes/android-interactive-performance.md)
+records large-photo preview timings and the remaining editor stalls.
+
 The decision log is [decisions.md](decisions.md). The short version:
 
 1. iOS uses native SwiftUI; Android/Harmony use CrossSwift.
@@ -114,6 +117,7 @@ The decision log is [decisions.md](decisions.md). The short version:
 | [conclusion.md](conclusion.md) | G1 feasibility verdict, answers to the architecture questions, next steps |
 | [demo.md](demo.md) | Exact commands to rebuild and run the Android, iOS and HarmonyOS demos |
 | [contract.md](contract.md) | The C ABI v1: versioning, ownership, threads, command and event envelopes |
+| [editor-interaction.md](editor-interaction.md) | The editor interaction contract: three-layer dock, one tool at a time, fixed canvas, crop/mode rules; Phase 1 is iOS only |
 | [rules.md](rules.md) | Must / must-not / should rules and review checklist |
 | [pitfalls.md](pitfalls.md) | Known pitfalls, symptoms, mitigations, incident log |
 | [decisions.md](decisions.md) | Architecture decision records |

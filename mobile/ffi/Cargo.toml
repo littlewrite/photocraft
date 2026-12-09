@@ -1,0 +1,66 @@
+[package]
+name = "photocraft-mobile-ffi"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+photocraft-engine = { path = "../../crates/engine" }
+photocraft-gpu = { path = "../../crates/gpu", features = ["gles", "vulkan"] }
+photocraft-geom = { path = "../../crates/geom" }
+photocraft-compose = { path = "../../crates/compose" }
+photocraft-doc = { path = "../../crates/doc" }
+photocraft-format = { path = "../../crates/format" }
+photocraft-color = { path = "../../crates/color" }
+photocraft-io = { path = "../../crates/io" }
+photocraft-codecs = { package = "craft-image-codecs", git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+photocraft-raster = { path = "../../crates/raster" }
+photocraft-tether = { path = "../tether" }
+pollster = "1"
+serde_json = "1"
+wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "gles", "vulkan", "metal"] }
+raw-window-handle = "0.6.2"
+
+[dev-dependencies]
+photocraft-vector = { path = "../../crates/vector" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+log = "0.4"
+
+[workspace]
+
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+vello_common = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+vello_cpu = { git = "https://github.com/storytold/craft-libs", rev = "baf6de310ebf1c77eb47a00319ccbbb07352bd49" }
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui_extras = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui_kittest = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+winit = { git = "https://github.com/storytold/winit.git", rev = "3fd7ae64762f82a73b78bd24f453f82c4291067d" }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1

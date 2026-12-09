@@ -141,14 +141,11 @@ The key words MUST, MUST NOT and SHOULD are used as in RFC 2119.
 41. A document-changing drag MUST send incremental deltas under one `coalesce`
     key per gesture, so the whole drag is one undo step. View pan/zoom is not a
     document edit and never takes a key.
-42. A slider MUST keep one `coalesce` key per gesture: `onEditingChanged(true)`
-    opens it, every tick reuses it, and `false` flushes and closes it. A tick
-    MUST NOT rotate the key of an open gesture, however long a 24 MP preview
-    blocks; the first tick MUST share the key the begin callback created.
-    `startKey` stamps the tick clock so the first tick cannot open a second
-    key. A host that never reports begin/end falls back to a 10 s quiet spell.
-    Verify `k1` in the status (debug builds) and one Undo on a large document
-    (P-089, P-099).
+42. A slider MUST keep one `coalesce` key per gesture. Begin opens the key,
+    ticks reuse it, and the last binding write is flushed before the key
+    closes. CrossSwift Android currently sends two end callbacks around that
+    final write. Verify two consecutive drags, including a gap under 1.5 s,
+    with two separate Undo steps. Native SwiftUI has one end callback.
 
 43. A shutter MUST be a sibling of the timer-mode row, never an overlay
     across it. CrossSwift gives the topmost view the hit, so an overlaid shutter
@@ -304,6 +301,37 @@ The key words MUST, MUST NOT and SHOULD are used as in RFC 2119.
     `0xFFFFC001`, the value 0x8001 and the storage catalog (`0x2013`) are not
     readable over PTP/IP on this body, whatever `0x9212` says (P-127).
 
+## Interactive rendering performance
+
+75. Schedule expensive decode and compositing outside the UI thread. For
+    supported interactive adjustments, cache reduced-resolution inputs and
+    composite those directly. Keep full-resolution pixels and edit parameters
+    in the document for export. Define the fallback for unsupported layers,
+    masks, color modes and bit depths.
+76. Bound interactive preview work to one running request and one pending
+    request, replacing pending work with the latest state. Keep the previous
+    frame of the same document while a new preview is pending. Before uploading,
+    verify the document identity, revision and requested preview size.
+77. Keep the Android canvas mounted at the same bounds and viewport when a
+    tool panel opens, closes or changes. Lay the panel over it and let it
+    receive input within its own bounds. Reconfigure the native surface for a
+    window or inset change. Verify that the exposed canvas pixels stay in place
+    when toggling panels. When a surface must be recreated, reuse a valid proxy
+    for the same document revision and measure first presentation separately.
+78. Test editor changes with the same large photo, build configuration and
+    graphics backend before and after. Use taps and drags through the app to
+    cover adjustment, 90° raster rotation, text creation and return, and opening
+    a photo from the library. Record decode or edit, composite, upload and
+    present times separately. Capture Android frame timing on a physical device
+    before making performance claims beyond the emulator. See the
+    [Android baseline](spikes/android-interactive-performance.md).
+79. Give mobile raster history a byte budget. A single rotation or flip can
+    replace a full raster, so counting history steps alone cannot bound
+    memory. During a large-photo transform test, record retained document and
+    History bytes, process PSS and swap, and confirm the most recent edit still
+    undoes and redoes. Check `dumpsys activity exit-info` and `logcat -b all`
+    for a process exit without an exception.
+
 ## Do not
 
 - Do not add `photocraft-ipp` or CUPS printing to mobile builds.
@@ -343,6 +371,9 @@ The key words MUST, MUST NOT and SHOULD are used as in RFC 2119.
   still-mounted canvas and MUST disable its interaction/accessibility.
 - Keep the close action reachable and scroll controls when space is limited.
   Verify actual hit targets after resizing and rotation, not only rectangle math.
+  When a tool overlay owns text input, keep the canvas fixed and move the
+  overlay above the keyboard. Verify both the submit hit target and the
+  exposed canvas pixels while the keyboard opens and closes.
 - Android folding posture belongs to the platform host. Separating folds and
   occluding hinges currently constrain the whole editor to the largest safe
   region; shared Swift receives that region's size. Cross-hinge dual-pane
@@ -370,8 +401,8 @@ The key words MUST, MUST NOT and SHOULD are used as in RFC 2119.
 - Do keep the desktop build and tests green after every mobile change.
 - Do export `SWIFT_TOOLCHAIN_BIN` before an Android Swift build; Gradle does not
   inherit the shell's toolchain selection (P-035).
-- Do re-measure on a hardware GPU before quoting frame times; CPU GL emulator
-  numbers are an upper bound.
+- Do re-measure frame times on a physical device. Software GPU emulator
+  timings describe the measured configuration.
 
 ## Pull-request checklist
 
@@ -386,6 +417,8 @@ The key words MUST, MUST NOT and SHOULD are used as in RFC 2119.
       paths covered?
 - [ ] Does this add AI? Is it a cancellable job with normalized results?
 - [ ] Does this change a contract? Is the version bumped and the schema updated?
+- [ ] For preview or navigation changes, were the large-photo flows in rule 78
+      checked and any fallback path identified?
 - [ ] Is there evidence (measurement, log, screenshot or test), not just a claim?
 - [ ] Is a new pitfall recorded?
 

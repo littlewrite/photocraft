@@ -34,6 +34,7 @@ fn the_default_open_snapshot_survives_a_full_history() {
     let mut s = crate::session();
     s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
     let expected = source(&s);
+    let opened = s.active().unwrap().doc().clone();
     s.active_mut().unwrap().history.max_states = 2;
     for _ in 0..6 {
         s.execute("layer.new.layer", json!({})).unwrap();
@@ -43,6 +44,7 @@ fn the_default_open_snapshot_survives_a_full_history() {
     assert!(st.history.entries().first().is_some_and(|label| label != "New"), "the opening state is gone from row 0: {:?}", st.history.entries());
     assert_eq!(source(&s), expected, "the default still names the document as opened");
     assert_eq!(st.snapshots().len(), 1, "the open snapshot is not a state and is never trimmed");
+    assert!(std::sync::Arc::ptr_eq(&st.opening_snapshot().unwrap().doc, &opened));
 }
 
 #[test]
@@ -50,6 +52,7 @@ fn deleting_the_open_snapshot_leaves_no_source() {
     let mut s = crate::session();
     s.execute("file.new", json!({"width": 8, "height": 8})).unwrap();
     s.execute("history.deleteSnapshot", json!({"snapshot": 0})).unwrap();
+    assert!(s.active().unwrap().opening_snapshot().is_none());
     assert!(source(&s).is_null(), "no source until one is set");
     // An explicit state source still works after that.
     s.execute("history.setSource", json!({"state": 0})).unwrap();

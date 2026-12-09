@@ -21,7 +21,7 @@ All paths are relative to the repository root. Work on the `feat_oh_my` branch.
 ## Android
 
 ```bash
-cd mobile/spike/android
+cd mobile/android
 export PATH="$HOME/.cargo/bin:$PATH"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
@@ -76,7 +76,7 @@ snapshot and returns normalized boxes through `pc_ai_job_complete`. The
 bundled models mean no Google Play services dependency.
 
 1. Push a private portrait fixture (never commit it):
-   `adb push mobile/spike/fixtures/private/portrait.pcraft /sdcard/Download/portrait.pcraft`
+   `adb push mobile/fixtures/private/portrait.pcraft /sdcard/Download/portrait.pcraft`
 2. In the app, tap **Pick .pcraft** and choose `portrait.pcraft`.
 3. Tap **AI**, then **Face**, wait about two seconds, tap **Poll**.
 4. Repeat for **Pose** and **Torso**.
@@ -93,13 +93,13 @@ Observed: `platform backend`, `face · done 100%` with one box at
 cd /Users/admin/programer/cpp/photocraft
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build --release --target aarch64-apple-ios-sim \
-  --manifest-path mobile/spike/ffi/Cargo.toml
-cd mobile/spike/ios && ./build.sh
+  --manifest-path mobile/ffi/Cargo.toml
+cd mobile/ios && ./build.sh
 cd /Users/admin/programer/cpp/photocraft
 xcrun simctl install 0888CF12-7020-4A20-84F5-DA2E3D94DEE8 \
-  mobile/spike/ios/build/PhotoCraftDemo.app
-SIMCTL_CHILD_PC_SPIKE_ACTION=flow xcrun simctl launch --console \
-  0888CF12-7020-4A20-84F5-DA2E3D94DEE8 dev.photocraft.iosspike
+  mobile/ios/build/PhotoCraft.app
+SIMCTL_CHILD_PC_UI_ACTION=flow xcrun simctl launch --console \
+  0888CF12-7020-4A20-84F5-DA2E3D94DEE8 dev.photocraft.mobile
 ```
 
 Expected log: `attached 2016x2343 format=Bgra8Unorm ... backend=Metal`, then
@@ -108,29 +108,29 @@ Expected log: `attached 2016x2343 format=Bgra8Unorm ... backend=Metal`, then
 `(201, 20, 20)` at the canvas center. The `.app` embeds the FFI dylib, so it
 still launches after `cargo clean` (P-051).
 
-`PC_SPIKE_ACTION=crop-flow` opens `studio.pcraft`, draws a 700×500 frame at
+`PC_UI_ACTION=crop-flow` opens `studio.pcraft`, draws a 700×500 frame at
 (100, 80), applies `image.crop`, then undoes and redoes it; the log prints
 `crop doc 700x500`, `crop undo doc 1600x1200`, `crop redo doc 700x500`.
-`PC_SPIKE_ACTION=open` opens the triangle fixture instead of running the flow.
+`PC_UI_ACTION=open` opens the triangle fixture instead of running the flow.
 `Open…` in the toolbar opens the system document picker for `.pcraft`; the
 picked URL's descriptor goes to `pc_engine_open_pcraft_fd`, so no sandbox path
 crosses the ABI. `Save` writes back through `pc_engine_save_pcraft_fd` when a
-file was picked. `PC_SPIKE_ACTION=picker` opens the picker for inspection;
+file was picked. `PC_UI_ACTION=picker` opens the picker for inspection;
 `pick-flow` copies `studio.pcraft` to Documents, opens it through the picked-URL
 path, applies brightness −20, saves back (60,908 bytes), and reopens it.
-`PC_SPIKE_ACTION=layers` opens the layer sheet and exercises new / hide / show /
+`PC_UI_ACTION=layers` opens the layer sheet and exercises new / hide / show /
 duplicate / delete through the same `layer.*` commands (OCR of the sheet shows
-`Layers (2)` with `Layer 1` and `Background`). `PC_SPIKE_ACTION=project` opens
-the studio fixture and its layer sheet (`Layers (7)`). `PC_SPIKE_ACTION=save`
+`Layers (2)` with `Layer 1` and `Background`). `PC_UI_ACTION=project` opens
+the studio fixture and its layer sheet (`Layers (7)`). `PC_UI_ACTION=save`
 opens the fixture, saves it to Documents (`studio-out.pcraft`, 60,908 bytes) and
-reopens the saved file. `PC_SPIKE_ACTION=viewport`
+reopens the saved file. `PC_UI_ACTION=viewport`
 opens it at 2× and then pans by 480 surface pixels; the red triangle centre moves
-from x=1008 to x=1488. `PC_SPIKE_ACTION=camera` opens the dial;
+from x=1008 to x=1488. `PC_UI_ACTION=camera` opens the dial;
 `camera-flow` opens it, sets ISO and captures through the same `camera.*`
 commands; the host log shows `camera capture 1 (simulated)` followed by
-`camera event captured`, which is the queued event being drained and applied. `PC_SPIKE_ACTION=ai-flow`
+`camera event captured`, which is the queued event being drained and applied. `PC_UI_ACTION=ai-flow`
 opens the AI panel, starts a face job and polls it to completion; OCR reads
-`face · done 100%` and the two boxes. `PC_SPIKE_ACTION=text-flow` opens
+`face · done 100%` and the two boxes. `PC_UI_ACTION=text-flow` opens
 `studio.pcraft`, runs `type.create` with `你好 PhotoCraft` (layer 10, Type,
 704×90) and prints `layer.list`; a screenshot OCRs the Chinese string on the
 canvas. **Text** in the button row opens the same field for a manual IME check.
@@ -138,7 +138,7 @@ canvas. **Text** in the button row opens the same field for a manual IME check.
 The shared UI flows are also driven headlessly, on the same `.app`:
 
 ```bash
-cd /Users/admin/programer/cpp/photocraft/mobile/spike/tools/ios-ui-test
+cd /Users/admin/programer/cpp/photocraft/mobile/tools/ios-ui-test
 ruby make_project.rb
 TMPDIR=/tmp xcodebuild test -project PhotoCraftUITest.xcodeproj \
   -scheme PhotoCraftUITests \
@@ -166,20 +166,20 @@ new `.xcodeproj` is committed:
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build --release --target aarch64-apple-ios \
-  --manifest-path mobile/spike/ffi/Cargo.toml
+  --manifest-path mobile/ffi/Cargo.toml
 # Generate a one-target Xcode project that compiles
 # PhotoCraftIOSDemo.swift + AIVisionBackend.swift, links
 # target/aarch64-apple-ios/release/libphotocraft_mobile_ffi.a, and embeds the
 # fixtures as resources. Sign with the Compositor team, automatic signing.
 xcodebuild -project /tmp/pcdevice/PhotoCraftDevice.xcodeproj \
-  -scheme PhotoCraftDemo -configuration Release \
+  -scheme PhotoCraft -configuration Release \
   -destination 'platform=iOS,id=00008140-000E70C01E39801C' \
   -allowProvisioningUpdates -derivedDataPath /tmp/pcdevice/dd build
 xcrun devicectl device install app --device 6D02E46A-3C47-5A2B-89EB-1597C31A80FC \
-  /tmp/pcdevice/dd/Build/Products/Release-iphoneos/PhotoCraftDemo.app
+  /tmp/pcdevice/dd/Build/Products/Release-iphoneos/PhotoCraft.app
 xcrun devicectl device process launch --device 6D02E46A-3C47-5A2B-89EB-1597C31A80FC \
-  --environment-variables '{"PC_SPIKE_ACTION":"ai-portrait"}' --console \
-  --terminate-existing dev.photocraft.iosspike
+  --environment-variables '{"PC_UI_ACTION":"ai-portrait"}' --console \
+  --terminate-existing dev.photocraft.mobile
 ```
 
 Observed on 2026-12-04, iPhone 16 Pro / iOS 18.7.7:
@@ -208,14 +208,14 @@ export CC_aarch64_unknown_linux_ohos=$SDKN/llvm/bin/aarch64-unknown-linux-ohos-c
 export CXX_aarch64_unknown_linux_ohos=$SDKN/llvm/bin/aarch64-unknown-linux-ohos-clang++
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER=$CC_aarch64_unknown_linux_ohos
 cargo build --release --target aarch64-unknown-linux-ohos \
-  --manifest-path mobile/spike/ffi/Cargo.toml
-mkdir -p mobile/spike/harmony/entry/libs/arm64-v8a
-cp mobile/spike/ffi/target/aarch64-unknown-linux-ohos/release/libphotocraft_mobile_ffi.so \
-  mobile/spike/harmony/entry/libs/arm64-v8a/
+  --manifest-path mobile/ffi/Cargo.toml
+mkdir -p mobile/harmony/entry/libs/arm64-v8a
+cp mobile/ffi/target/aarch64-unknown-linux-ohos/release/libphotocraft_mobile_ffi.so \
+  mobile/harmony/entry/libs/arm64-v8a/
 $SDKN/llvm/bin/llvm-strip --strip-unneeded \
-  mobile/spike/harmony/entry/libs/arm64-v8a/libphotocraft_mobile_ffi.so
+  mobile/harmony/entry/libs/arm64-v8a/libphotocraft_mobile_ffi.so
 
-cd mobile/spike/harmony
+cd mobile/harmony
 export JAVA_HOME=/Applications/DevEco-Studio.app/Contents/jbr/Contents/Home
 export PATH="/Applications/DevEco-Studio.app/Contents/tools/node/bin:/Applications/DevEco-Studio.app/Contents/tools/ohpm/bin:$JAVA_HOME/bin:$PATH"
 ohpm install --all
@@ -230,7 +230,7 @@ HDC=/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/toolchains/
 $HDC -t 127.0.0.1:5557 install -r \
   entry/build/default/outputs/default/entry-default-unsigned.hap
 $HDC -t 127.0.0.1:5557 shell aa start \
-  -b dev.photocraft.harmonyspike -a EntryAbility
+  -b dev.photocraft.mobile -a EntryAbility
 ```
 
 Expected: the 1024×768 `#3366cc` document in a 4:3 rect; brightness −40 gives
@@ -243,10 +243,10 @@ for an absolute `DT_NEEDED` (P-049).
 ## macOS USB camera
 
 Connect the ZV-E10 by USB, close any app that takes the camera, then run the
-read-only-leaning probe from `mobile/spike/tools/macos-usb-probe`:
+read-only-leaning probe from `mobile/tools/macos-usb-probe`:
 
 ```bash
-cd mobile/spike/tools/macos-usb-probe
+cd mobile/tools/macos-usb-probe
 swiftc -O icprobe.swift -o build/icprobe
 ./build/icprobe
 ```

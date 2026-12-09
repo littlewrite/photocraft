@@ -149,12 +149,12 @@ investment on an unproven runtime.
 ## ADR-009: Two libraries, linked by name
 
 **Context.** The first APK loaded `libphotocraft_mobile_spike.so` and
-`libPhotoCraftMobileSpike.so` from Kotlin and then failed with
+`libPhotoCraftMobile.so` from Kotlin and then failed with
 `UnsatisfiedLinkError` for `pc_spike_*`: a library loaded later cannot resolve
 symbols from a library loaded earlier through `System.loadLibrary`.
 
 **Decision.** The Swift library records a DT_NEEDED entry for the Rust engine
-library (`-lphotocraft_mobile_spike` in the target's Android linker settings).
+library (`-lphotocraft_mobile_ffi` in the target's Android linker settings).
 Kotlin loads only the Swift library; the loader brings in the engine. The Swift
 6.4.2 Android stdlib's missing libc++ symbol is covered by a small shim linked
 into the same library until an NDK provides it.

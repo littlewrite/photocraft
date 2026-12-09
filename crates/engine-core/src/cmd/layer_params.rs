@@ -111,12 +111,18 @@ pub(crate) fn mask_new_layer(doc: &mut Document, l: &mut Layer, p: &Value, cmd: 
         }
         Some(v) => Some(crate::vector_cmds::parse_path(v).map_err(|e| bad(cmd, e))?),
     };
+    let keep_selection = p.get("keepSelection").and_then(Value::as_bool).unwrap_or(false);
     match path {
         Some(path) => l.vector_mask = Some(photocraft_doc::VectorMask::new(path)),
         None => match selection_mask(doc)? {
             Some(mask) => {
                 l.mask = Some(mask);
-                doc.selection = None;
+                // A mobile local-adjust session keeps the selection as its
+                // scope, so every later layer is masked by the same region
+                // until the user clears it. Desktop keeps Photoshop's drop.
+                if !keep_selection {
+                    doc.selection = None;
+                }
             }
             None => l.mask = default_mask.then(LayerMask::reveal_all).map(|mask| mask_at_depth(mask, doc.depth)).transpose()?,
         },
@@ -125,5 +131,4 @@ pub(crate) fn mask_new_layer(doc: &mut Document, l: &mut Layer, p: &Value, cmd: 
 }
 
 /// The `"path"` param of the new fill and adjustment layer commands ([`mask_new_layer`]).
-pub(crate) const NEW_LAYER_PATH: &str =
-    r##""path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask, or white with no selection)"##;
+pub(crate) const NEW_LAYER_PATH: &str = r##""path":"work"|saved path name|{…path}? (the active path: becomes the vector mask; else the selection is the layer mask, or white with no selection),"keepSelection":bool=false (true keeps the document selection after it becomes the layer mask, so the next edits stay inside the same region)"##;

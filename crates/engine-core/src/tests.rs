@@ -298,6 +298,30 @@ fn new_adjustment_and_fill_layers_are_masked_by_the_selection() {
 }
 
 #[test]
+fn new_adjustment_layer_keeps_the_selection_as_a_scope_when_asked() {
+    // A mobile local-adjust session asks for the selection to stay: the
+    // first layer takes a copy as its mask, and every later layer is masked
+    // by the same region until select.deselect.
+    let mut s = crate::session();
+    s.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
+    s.execute("select.rect", json!({"x": 8, "y": 8, "width": 16, "height": 16})).unwrap();
+    let first = LayerId(s.execute("layer.newAdjustmentLayer.invert", json!({"keepSelection": true})).unwrap()["layer"].as_u64().unwrap());
+    let d = s.active().unwrap();
+    assert!(d.doc.layer(first).unwrap().mask.is_some(), "the selection still masks the layer");
+    let sel = d.doc.selection.as_ref().expect("keepSelection keeps the scope");
+    assert_eq!(sel.content_bounds(), photocraft_geom::Rect::new(8, 8, 24, 24));
+    let second =
+        LayerId(s.execute("layer.newAdjustmentLayer.brightnessContrast", json!({"brightness": 40, "keepSelection": true})).unwrap()["layer"].as_u64().unwrap());
+    let d = s.active().unwrap();
+    let mask = d.doc.layer(second).unwrap().mask.as_ref().expect("the scope masks the second layer");
+    assert_eq!(mask.value(10, 10), 1.0);
+    assert_eq!(mask.value(2, 2), 0.0);
+    assert!(d.doc.selection.is_some(), "the second layer consumes a copy, not the scope");
+    s.execute("select.deselect", json!({})).unwrap();
+    assert!(s.active().unwrap().doc.selection.is_none());
+}
+
+#[test]
 fn new_adjustment_and_fill_layers_have_white_masks_without_a_selection() {
     for depth in [8, 16, 32] {
         for (id, params) in [

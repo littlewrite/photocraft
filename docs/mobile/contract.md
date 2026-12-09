@@ -2,7 +2,7 @@
 
 **Status:** v1 in progress — the header and version query exist; the event and
 platform-service lists are still open (S4-02, S4-03).
-**Header:** `mobile/spike/ffi/include/photocraft_mobile.h`
+**Header:** `mobile/ffi/include/photocraft_mobile.h`
 **Owner:** mobile engine (Rust), consumed by the iOS, Android and later HarmonyOS apps.
 
 ## Why a C ABI at all
@@ -110,7 +110,7 @@ S4-02 still has to add the rest of the model the plan names: progress, error,
 document-changed and surface-lost, and to give every event a stable `event`
 field and a sequence number.
 
-The portable session behind these commands is `mobile/spike/tether` (S22). The
+The portable session behind these commands is `mobile/tether` (S22). The
 platform service supplies two whole-packet `Link`s, control and events, through
 a `LinkFactory`; the crate owns PTP/IP init, the Sony SDIO 1–3 handshake,
 `0x9204`/`0x9205` properties, `0x9207` S1/S2 and the live-view/object fetches.
