@@ -10,17 +10,33 @@ use photocraft_raster::Surface;
 
 /// Nearest-neighbour downsample of a surface by integer factor `k` (document coordinates / k).
 pub fn downsample(s: &Surface, k: u32) -> Surface {
+    if k <= 1 { s.clone() } else { downsample_region(s, k, s.content_bounds(), None) }
+}
+
+/// Nearest-neighbor samples inside `clip` in proxy coordinates. Pixels outside
+/// the viewport never need to be read, even if a layer extends far beyond it.
+pub fn downsample_clipped(s: &Surface, k: u32, clip: Rect) -> Surface {
+    downsample_region(s, k, s.tile_bounds(), Some(clip))
+}
+
+fn downsample_region(s: &Surface, k: u32, bounds: Rect, clip: Option<Rect>) -> Surface {
+    if k <= 1 {
+        return s.clone();
+    }
     let mut out = Surface::with_default(s.format(), &s.default_pixel());
-    let b = s.content_bounds();
-    if b.is_empty() || k <= 1 {
-        return if k <= 1 { s.clone() } else { out };
+    if bounds.is_empty() {
+        return out;
     }
     // Surfaces span at most ±2^30 px; larger factors reduce everything to one pixel anyway.
     let k = k.min(1 << 20) as i32;
     let bpp = s.format().bytes_per_pixel();
-    let (x0, x1) = (b.x0.div_euclid(k), b.x1.div_euclid(k) + i32::from(b.x1.rem_euclid(k) != 0));
-    let (y0, y1) = (b.y0.div_euclid(k), b.y1.div_euclid(k) + i32::from(b.y1.rem_euclid(k) != 0));
+    let ceil = |v: i32| v.div_euclid(k) + i32::from(v.rem_euclid(k) != 0);
+    let scaled = Rect::new(bounds.x0.div_euclid(k), bounds.y0.div_euclid(k), ceil(bounds.x1), ceil(bounds.y1));
+    let Rect { x0, y0, x1, y1 } = clip.map_or(scaled, |clip| scaled.intersect(&clip));
     let w = x1.saturating_sub(x0).max(0) as usize;
+    if w == 0 {
+        return out;
+    }
     // Rows are read in parallel, a chunk at a time, so the scratch stays small.
     const CHUNK_ROWS: i32 = 64;
     let mut chunk = Vec::new();
@@ -200,6 +216,22 @@ mod tests {
         let d = downsample(&s, 4);
         assert_eq!(d.pixel(-1, -1), vec![0.0, 1.0, 0.0, 1.0]);
         assert_eq!(d.pixel(0, 0)[3], 0.0);
+    }
+
+    #[test]
+    fn clipped_downsample_keeps_the_document_grid_for_off_canvas_pixels() {
+        let mut source = Surface::new(PixelFormat::RGBA8);
+        source.fill_rect(Rect::new(3, -300, 31, 320), &[0.0, 1.0, 0.0, 1.0]);
+        source.write_pixel(1_000_000, 1_000_000, &[1.0, 0.0, 0.0, 1.0]);
+        let clip = Rect::new(0, 0, 10, 6);
+        let sample = downsample_clipped(&source, 3, clip);
+        for y in clip.y0..clip.y1 {
+            for x in clip.x0..clip.x1 {
+                assert_eq!(sample.pixel(x, y), source.pixel(x * 3, y * 3));
+            }
+        }
+        assert_eq!(sample.pixel(2, -1)[3], 0.0);
+        assert_eq!(sample.pixel(2, 6)[3], 0.0);
     }
 
     #[test]

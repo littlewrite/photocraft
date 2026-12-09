@@ -631,7 +631,10 @@ fn warp(
     // A quarter turn, half turn or mirror moves pixel centres onto pixel
     // centres. Copy them directly instead of running the projective sampler
     // over a whole photo (a 20 MP quarter turn took ~1.8 s on a tablet).
-    if clip.is_none() && !crop_bilinear && let Some(map) = OrthoMap::from_inverse(&inv) {
+    if clip.is_none()
+        && !crop_bilinear
+        && let Some(map) = OrthoMap::from_inverse(&inv)
+    {
         return warp_orthogonal(src, src_rect, &inv, map, dst, ctl);
     }
     let n = fmt.channels();
@@ -904,7 +907,7 @@ fn warp_orthogonal(
     ctl: &Interrupt,
 ) -> Result<Surface, photocraft_raster::AllocationError> {
     let fmt = src.format();
-    let n = fmt.channels();
+    let bpp = fmt.bytes_per_pixel();
     let out = Surface::new(fmt);
     let tile_count = dst.tiles().count();
     let tile_bytes = tile_count.checked_mul(std::mem::size_of::<Rect>()).ok_or(photocraft_raster::AllocationError::SizeOverflow)?;
@@ -917,11 +920,10 @@ fn warp_orthogonal(
             return Ok(());
         }
         let (w, h) = (t.width() as usize, t.height() as usize);
-        let len = w.checked_mul(h).and_then(|v| v.checked_mul(n)).ok_or(photocraft_raster::AllocationError::SizeOverflow)?;
-        let bytes = len.checked_mul(std::mem::size_of::<f32>()).ok_or(photocraft_raster::AllocationError::SizeOverflow)?;
+        let len = w.checked_mul(h).and_then(|v| v.checked_mul(bpp)).ok_or(photocraft_raster::AllocationError::SizeOverflow)?;
         let mut buf = Vec::new();
-        buf.try_reserve_exact(len).map_err(|_| photocraft_raster::AllocationError::NotEnoughMemory { bytes })?;
-        buf.resize(len, 0.0f32);
+        buf.try_reserve_exact(len).map_err(|_| photocraft_raster::AllocationError::NotEnoughMemory { bytes: len })?;
+        buf.resize(len, 0u8);
         // The tile's source footprint, one pixel wider so every mapped centre
         // inside the source has a buffer entry.
         let corners = [(t.x0, t.y0), (t.x1, t.y0), (t.x1, t.y1), (t.x0, t.y1)].map(|(x, y)| inv.apply(x as f64, y as f64));
@@ -930,22 +932,22 @@ fn warp_orthogonal(
         let x1 = corners.iter().map(|c| c.0).fold(f64::MIN, f64::max).ceil().min(i32::MAX as f64) as i32;
         let y1 = corners.iter().map(|c| c.1).fold(f64::MIN, f64::max).ceil().min(i32::MAX as f64) as i32;
         let read = Rect::new(x0.saturating_sub(1), y0.saturating_sub(1), x1.saturating_add(1), y1.saturating_add(1)).intersect(&src_rect);
-        let mut pixels = Vec::new();
-        if !read.is_empty() {
-            src.read_region_into(read, &mut pixels);
-        }
+        let pixels = if read.is_empty() { Vec::new() } else { src.try_to_interleaved(read)? };
         let rw = read.width() as usize;
+        // The map is a permutation of pixel centres, so encoded samples move
+        // verbatim: copying bytes skips two full float round trips a photo
+        // otherwise pays on every right-angle turn or flip.
         for y in t.y0..t.y1 {
             for x in t.x0..t.x1 {
                 let (sx, sy) = map.source(x, y);
                 if sx >= i64::from(read.x0) && sx < i64::from(read.x1) && sy >= i64::from(read.y0) && sy < i64::from(read.y1) {
-                    let si = (((sy - i64::from(read.y0)) as usize) * rw + (sx - i64::from(read.x0)) as usize) * n;
-                    let di = (((y - t.y0) as usize) * w + (x - t.x0) as usize) * n;
-                    buf[di..di + n].copy_from_slice(&pixels[si..si + n]);
+                    let si = (((sy - i64::from(read.y0)) as usize) * rw + (sx - i64::from(read.x0)) as usize) * bpp;
+                    let di = (((y - t.y0) as usize) * w + (x - t.x0) as usize) * bpp;
+                    buf[di..di + bpp].copy_from_slice(&pixels[si..si + bpp]);
                 }
             }
         }
-        out.lock().unwrap_or_else(std::sync::PoisonError::into_inner).try_write_region(*t, &buf)?;
+        out.lock().unwrap_or_else(std::sync::PoisonError::into_inner).try_write_interleaved(*t, &buf)?;
         Ok(())
     };
     #[cfg(not(target_arch = "wasm32"))]
