@@ -182,6 +182,23 @@ private func pc_jni_ai_fail(_ env: UnsafeMutableRawPointer?, _ job: Int64, _ mes
 @_silgen_name("pc_engine_view_transform")
 private func pc_engine_view_transform() -> UnsafeMutablePointer<CChar>?
 
+/// AI result handoff. Turning a finished ML Kit job into a mask or a selection
+/// lives in Android's `ai_jni.cpp`, so the shared panel reaches it through one
+/// seam per platform instead of calling the JNI helper directly. A platform with
+/// no AI bridge answers -1, and the panel keeps its buttons disabled through
+/// `aiAvailable` rather than reporting a success it did not have.
+#if os(Android)
+@inline(__always) private func platformApplyMask(_ job: Int64) -> Int32 { pc_jni_ai_apply_mask(job) }
+@inline(__always) private func platformApplySelection(_ job: Int64) -> Int32 { pc_jni_ai_apply_selection(job) }
+@inline(__always) private func platformApplyRegionSelection(_ job: Int64, _ index: Int32) -> Int32 {
+    pc_jni_ai_apply_region_selection(job, index)
+}
+#else
+@inline(__always) private func platformApplyMask(_ job: Int64) -> Int32 { -1 }
+@inline(__always) private func platformApplySelection(_ job: Int64) -> Int32 { -1 }
+@inline(__always) private func platformApplyRegionSelection(_ job: Int64, _ index: Int32) -> Int32 { -1 }
+#endif
+
 @_silgen_name("pc_engine_crash_probe")
 private func pc_engine_crash_probe()
 
@@ -1341,7 +1358,7 @@ struct AIPanel: View {
 
     private func applyMask() {
         guard job > 0 else { return }
-        let result = pc_jni_ai_apply_mask(job)
+        let result = platformApplyMask(job)
         maskApplied = result == 0
         if result == 0 {
             sharedCanvas.noteDocumentChanged()
@@ -1354,7 +1371,7 @@ struct AIPanel: View {
     /// touches only the person, while the layer's pixels stay unchanged.
     private func applySelection() {
         guard job > 0 else { return }
-        let result = pc_jni_ai_apply_selection(job)
+        let result = platformApplySelection(job)
         selectionApplied = result == 0
         onSelectionChanged(result == 0)
         if result == 0 {
@@ -1368,7 +1385,7 @@ struct AIPanel: View {
     /// a face and a soft rectangle for a person/torso. Pixels are untouched.
     private func applyRegion(_ index: Int) {
         guard job > 0 else { return }
-        let result = pc_jni_ai_apply_region_selection(job, Int32(index))
+        let result = platformApplyRegionSelection(job, Int32(index))
         selectedRegion = result == 0 ? index : nil
         onSelectionChanged(result == 0)
         if result == 0 {
@@ -2488,6 +2505,14 @@ struct PhotoCraftDemoView: View {
     }
 }
 
+// Android's JNI entry points, the half of the shared file that is platform
+// code by nature. They are exported definitions, so on any other platform they
+// are not only uncallable, they make the object files reference the Android-only
+// helpers below (`pc_jni_ai_*`, `photocraft_jstring_*`), which no Harmony native
+// module provides. Guarding them keeps the shared source one file while leaving
+// the Harmony objects with nothing undefined but the engine ABI and the platform
+// services both hosts implement.
+#if os(Android)
 @MainActor @_cdecl("Java_dev_photocraft_mobile_PhotoCraftActivity_nativeCreate")
 public func photocraftNativeCreate(_ env: UnsafeMutableRawPointer?, _ activity: UnsafeMutableRawPointer?,
                                   _ root: UnsafeMutableRawPointer?, _ editor: UInt8) -> Int64 {
@@ -2878,3 +2903,27 @@ public func photocraftNativeBatchPicked(
         androidBatch.receive(paths, error: value["error"] as? String ?? "")
     }
 }
+#endif
+
+#if PHOTOCRAFT_HARMONY
+/// Product-side Harmony mount entry. Constructs the *same* shared view tree the
+/// iOS and Android hosts use and hands it to the CrossSwift Harmony host. The
+/// canvas stays a native XComponent: the SwiftUI tree only positions the
+/// `nativeSurface` node, and the product native module attaches engine pixels.
+///
+/// `rootPath` is a plain C string (Harmony has no JNI `jstring`), so this lives
+/// outside the Android `#if os(Android)` block as a sibling entry point. Guarded
+/// by `PHOTOCRAFT_HARMONY`, defined only when the Harmony Swift build sets
+/// `CROSS_SWIFTUI_HARMONY=1`; iOS/Android builds compile it away unchanged.
+@MainActor
+@_cdecl("photocraftHarmonyCreate")
+public func photocraftHarmonyCreate(_ rootPath: UnsafePointer<CChar>?) -> Int64 {
+    guard let rootPath else { return 0 }
+    let library = MobileLibrary(root: URL(fileURLWithPath: String(cString: rootPath)))
+    androidLibrary = library
+    androidNavigation.editing = false
+    androidNavigation.hasSession = false
+    androidBatch.outputRoot = library.root.appendingPathComponent("BatchResults").path
+    return HarmonySurfaceHost.retain(root: AnyView(PhotoCraftDemoView(library: library)))
+}
+#endif
