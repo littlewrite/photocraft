@@ -3,6 +3,10 @@ import { KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { fileIo, picker } from '@kit.CoreFileKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import native from 'libentry.so';
+import { FilterKind, FilterParam, FilterParamKind, FilterFamily, FILTER_FAMILIES, findFilter } from './FilterCatalog';
+import { AdjField, AdjGroup, AdjOneShot, AdjPreset, DetailKind, DetailShape,
+  LIGHT_GROUPS, COLOR_GROUPS, LIGHT_FIXES, QUICK_CORRECTIONS, DETAIL_KINDS,
+  findGroup, findDetail } from './AdjustCatalog';
 
 interface Reply {
   ok: boolean;
@@ -36,6 +40,16 @@ interface ViewReply {
   result?: DocumentDimensions;
 }
 
+interface HistoryResult {
+  labels: string[];
+  current: number;
+}
+
+interface HistoryReply {
+  ok: boolean;
+  result?: HistoryResult;
+}
+
 interface TransformParams {
   layer: number;
   scaleX: number;
@@ -55,8 +69,34 @@ interface TextParams {
   text: string;
 }
 
+interface LayerCreateResult {
+  layer: number;
+}
+
+interface LayerCreateReply {
+  ok: boolean;
+  result?: LayerCreateResult;
+}
+
+function findPreset(kind: DetailKind, title: string): AdjPreset | undefined {
+  for (const p of kind.presets) { if (p.title === title) return p; }
+  return undefined;
+}
+
 interface LayerParams {
   layer: number;
+}
+
+interface HistoryParams {
+  state: number;
+}
+
+interface SelectRectParams {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  feather?: number;
 }
 
 const ACCENT: string = '#FF5A00';
@@ -71,13 +111,42 @@ const INK: string = '#1C1C1E';
 const MUTED: string = '#8E8E93';
 const DANGER: string = '#B3261E';
 
+// Primary tool rail, matching EditorGroup.allCases in the shared SwiftUI host.
 enum ToolPanel {
   None,
   Layers,
+  Filter,
   Edit,
+  Selection,
   Color,
-  Text
+  Remove,
+  Text,
+  Sticker,
+  Frame,
+  Doodle,
+  Mosaic,
+  History
 }
+
+interface DockGroup {
+  id: ToolPanel;
+  label: string;
+  glyph: string;
+  enabled: boolean;
+}
+
+const DOCK: DockGroup[] = [
+  { id: ToolPanel.Filter, label: '滤镜', glyph: '◎', enabled: true },
+  { id: ToolPanel.Edit, label: '编辑', glyph: '⤢', enabled: true },
+  { id: ToolPanel.Selection, label: '选区', glyph: '▧', enabled: true },
+  { id: ToolPanel.Color, label: '调色', glyph: '◐', enabled: true },
+  { id: ToolPanel.Remove, label: '消除', glyph: '⌫', enabled: true },
+  { id: ToolPanel.Text, label: '文字', glyph: 'A', enabled: true },
+  { id: ToolPanel.Sticker, label: '贴纸', glyph: '☺', enabled: false },
+  { id: ToolPanel.Frame, label: '边框', glyph: '▣', enabled: false },
+  { id: ToolPanel.Doodle, label: '涂鸦', glyph: '✎', enabled: false },
+  { id: ToolPanel.Mosaic, label: '马赛克', glyph: '▦', enabled: true },
+]
 
 @Entry
 @Component
@@ -91,14 +160,35 @@ struct Index {
   @State layers: Layer[] = [];
   @State activeLayer: number = 0;
   @State caption: string = '';
-  @State brightnessValue: number = 0;
-  @State contrastValue: number = 0;
-  // 编辑 defaults to 旋转: cropping has no engine path in this host yet, so the
-  // 裁剪 entry stays visibly disabled.
+  // 调色 state: values keyed by "group.key", layer ids keyed by group.
+  @State adjValues: Record<string, number> = {};
+  @State adjLayers: Record<string, number> = {};
+  @State adjField: string = 'bc.brightness';
+  @State detailId: string = 'invert';
+  @State detailKind: DetailKind = DETAIL_KINDS[0];
+  @State detailPreset: Record<string, string> = {};
+  @State adjStatus: string = '调整图层会建在当前图层上方';
   @State editEntry: number = 1;
-  // 调色 defaults to 光效; 色彩/细节/光线矫正 wait for their engine paths.
   @State colorEntry: number = 0;
   @State keyboardHeight: number = 0;
+  // Smart filter library state.
+  @State filterFamily: number = 0;
+  @State appliedFilter: string = '';
+  @State selectedFilter: string = '';
+  @State filterValues: Record<string, number> = {};
+  @State filterOptions: Record<string, number> = {};
+  @State filterToggles: Record<string, boolean> = {};
+  @State dragKey: string = '';
+  // Selection state for content-aware fill.
+  @State hasSelection: boolean = false;
+  @State selX: number = 100;
+  @State selY: number = 100;
+  @State selW: number = 200;
+  @State selH: number = 200;
+  @State selFeather: number = 0;
+  // History state.
+  @State historyLabels: string[] = [];
+  @State historyCurrent: number = 0;
   private editorWindow?: window.Window;
   private previousKeyboardMode: KeyboardAvoidMode = KeyboardAvoidMode.OFFSET;
   private onKeyboardHeightChange = (heightPx: number): void => {
@@ -111,10 +201,10 @@ struct Index {
     const uiContext = this.getUIContext();
     const context = uiContext.getHostContext() as common.UIAbilityContext;
     this.editorWindow = context.windowStage.getMainWindowSync();
-    // Move the text panel above the keyboard while keeping the canvas in place.
     this.previousKeyboardMode = uiContext.getKeyboardAvoidMode();
     uiContext.setKeyboardAvoidMode(KeyboardAvoidMode.NONE);
     this.editorWindow.on('keyboardHeightChange', this.onKeyboardHeightChange);
+    this.dragKey = this.newDragKey();
   }
 
   aboutToDisappear(): void {
@@ -125,9 +215,13 @@ struct Index {
     this.previewPending = false;
   }
 
+  private newDragKey(): string {
+    return `filter.drag:${Date.now()}:${Math.floor(Math.random() * 100000)}`;
+  }
+
   onBackPress(): boolean {
     if (this.panel !== ToolPanel.None) {
-      this.selectPanel(ToolPanel.None);
+      this.closePanel();
       return true;
     }
     if (this.editing) {
@@ -173,6 +267,7 @@ struct Index {
       this.panel = ToolPanel.None;
       this.hasPhoto = true;
       this.editing = true;
+      this.resetToolState();
       this.refreshDocument();
       this.requestFrame();
     } catch (_) {
@@ -180,6 +275,24 @@ struct Index {
     } finally {
       this.picking = false;
     }
+  }
+
+  private resetToolState(): void {
+    this.appliedFilter = '';
+    this.selectedFilter = '';
+    this.filterValues = {};
+    this.filterOptions = {};
+    this.filterToggles = {};
+    this.filterFamily = 0;
+    this.hasSelection = false;
+    this.dragKey = this.newDragKey();
+    this.adjValues = {};
+    this.adjLayers = {};
+    this.adjField = 'bc.brightness';
+    this.detailId = 'invert';
+    this.detailKind = DETAIL_KINDS[0];
+    this.detailPreset = {};
+    this.adjStatus = '调整图层会建在当前图层上方';
   }
 
   private refreshDocument(): void {
@@ -191,6 +304,19 @@ struct Index {
     if (layers.ok && layers.result) {
       this.activeLayer = layers.result.activeLayer;
       this.layers = layers.result.layers;
+    }
+    this.refreshHistory();
+  }
+
+  private refreshHistory(): void {
+    try {
+      const reply = JSON.parse(native.history()) as HistoryReply;
+      if (reply.ok && reply.result) {
+        this.historyLabels = reply.result.labels;
+        this.historyCurrent = reply.result.current;
+      }
+    } catch (_) {
+      this.historyLabels = [];
     }
   }
 
@@ -220,27 +346,26 @@ struct Index {
     }, 16);
   }
 
+  private exec(command: string, params: string, keepFrame: boolean = false): Reply {
+    const reply = JSON.parse(native.execute(command, params, keepFrame)) as Reply;
+    if (!reply.ok) this.status = reply.error ?? '无法应用这次修改';
+    else this.status = '';
+    return reply;
+  }
+
   private edit(command: string, params: string): boolean {
-    const reply = JSON.parse(native.execute(command, params, true)) as Reply;
-    if (!reply.ok) {
-      this.status = reply.error ?? '无法应用这次修改';
-      return false;
+    const reply = this.exec(command, params, false);
+    if (reply.ok) {
+      this.refreshDocument();
+      this.requestFrame();
     }
-    this.status = '';
-    this.refreshDocument();
-    this.requestFrame();
-    return true;
+    return reply.ok;
   }
 
   private selectLayer(id: number): void {
     const params: LayerParams = { layer: id };
-    const reply = JSON.parse(native.execute('layer.select', JSON.stringify(params), false)) as Reply;
-    if (reply.ok) {
-      this.status = '';
-      this.refreshDocument();
-    } else {
-      this.status = reply.error ?? '无法选择这个图层';
-    }
+    const reply = this.exec('layer.select', JSON.stringify(params), false);
+    if (reply.ok) this.refreshDocument();
   }
 
   private applyTransform(rotate: number, scaleX: number, scaleY: number): void {
@@ -248,12 +373,146 @@ struct Index {
     this.edit('edit.transform', JSON.stringify(params));
   }
 
-  private applyAdjustment(): void {
-    const params: BrightnessParams = { brightness: this.brightnessValue, contrast: this.contrastValue };
-    if (this.edit('image.adjustments.brightnessContrast', JSON.stringify(params))) {
-      this.brightnessValue = 0;
-      this.contrastValue = 0;
+  // ---- 调色: grouped adjustment layers + one-shot commands ----
+
+  private adjValue(group: string, f: AdjField): number {
+    const k = `${group}.${f.key}`;
+    const v = this.adjValues[k];
+    return v === undefined ? f.initial : v;
+  }
+
+  private setAdjValue(group: string, f: AdjField, value: number): void {
+    this.adjValues[`${group}.${f.key}`] = value;
+  }
+
+  private formatAdj(f: AdjField, value: number): string {
+    return f.decimals === 0 ? `${Math.round(value)}` : value.toFixed(f.decimals);
+  }
+
+  /// Merge a params object with extra fields. `params` is a JSON object string
+  /// (possibly "{}"); avoid a dangling comma when it is empty.
+  private mergedBody(params: string, extra: string): string {
+    const inner = params.slice(1, params.length - 1).trim();
+    return inner.length > 0 ? `{${inner},${extra}}` : `{${extra}}`;
+  }
+
+  private createBody(params: string, name: string, coalesce: string): string {
+    return this.mergedBody(params, `"name":"${name}","coalesce":"${coalesce}"`);
+  }
+
+  private setBody(params: string, layer: number, coalesce: string): string {
+    return this.mergedBody(params, `"layer":${layer},"coalesce":"${coalesce}"`);
+  }
+
+  /// Build the raw-JSON fragment object for a group's current values.
+  private adjParams(group: AdjGroup): string {
+    const parts: string[] = [];
+    for (const f of group.fields) {
+      parts.push(`"${f.key}":${this.formatAdj(f, this.adjValue(group.id, f))}`);
     }
+    // 色温/色调 uses Color Balance's midtone triplet (cyan-red, magenta-green,
+    // yellow-blue); warmer temperature is a negative yellow-blue value.
+    if (group.id === 'wb') {
+      const t = this.adjValue('wb', group.fields[0]);
+      const tint = this.adjValue('wb', group.fields[1]);
+      parts.splice(0, parts.length);
+      parts.push(`"midtones":[0,${Math.round(tint)},${Math.round(-t)}]`);
+      parts.push('"preserveLuminosity":true');
+    }
+    return `{${parts.join(',')}}`;
+  }
+
+  private applyGroup(group: AdjGroup, coalesce: string): void {
+    const layer = this.adjLayers[group.id];
+    const params = this.adjParams(group);
+    let command: string;
+    let body: string;
+    if (layer !== undefined) {
+      command = 'layer.setAdjustment';
+      body = this.setBody(params, layer, coalesce);
+    } else {
+      command = `layer.newAdjustmentLayer.${group.kind}`;
+      body = this.createBody(params, group.title, coalesce);
+    }
+    const raw = native.execute(command, body, false) as string;
+    const reply = JSON.parse(raw) as Reply;
+    if (!reply.ok) {
+      this.adjStatus = `${group.title}失败：${reply.error ?? '无回复'}`;
+      return;
+    }
+    if (layer === undefined) {
+      const root = JSON.parse(raw) as LayerCreateReply;
+      const id = root.result?.layer;
+      if (id !== undefined) this.adjLayers[group.id] = id;
+    }
+    this.adjStatus = `${group.title} · 图层 ${this.adjLayers[group.id] ?? '?'}`;
+    this.refreshDocument();
+    this.requestFrame();
+  }
+
+  private applyOneShot(item: AdjOneShot): void {
+    if (this.edit(item.command, item.params)) {
+      this.adjStatus = `已应用${item.title}`;
+    } else {
+      this.adjStatus = `${item.title}失败：请选择有像素的图层`;
+    }
+  }
+
+  private detailParams(kind: DetailKind): string {
+    const parts: string[] = [];
+    if (kind.shape === DetailShape.Single || kind.shape === DetailShape.Channels ||
+        kind.shape === DetailShape.Selective) {
+      for (const f of kind.fields) {
+        parts.push(`"${f.key}":${this.formatAdj(f, this.adjValue(kind.id, f))}`);
+      }
+    }
+    if (kind.shape === DetailShape.Selective || kind.shape === DetailShape.Presets) {
+      const chosen = this.detailPreset[kind.id];
+      if (chosen !== undefined && chosen.length > 0) {
+        const p = findPreset(kind, chosen);
+        if (p !== undefined) {
+          for (const k of Object.keys(p.params)) parts.push(`"${k}":${p.params[k]}`);
+        }
+      }
+    }
+    // Channel Mixer's monochrome grey row is four weights [r,g,b,constant].
+    if (kind.id === 'channelMixer') {
+      const r = Math.round(this.adjValue(kind.id, kind.fields[0]));
+      const g = Math.round(this.adjValue(kind.id, kind.fields[1]));
+      const b = Math.round(this.adjValue(kind.id, kind.fields[2]));
+      parts.splice(0, parts.length);
+      parts.push(`"gray":[${r},${g},${b},0]`);
+      parts.push('"monochrome":true');
+    }
+    return `{${parts.join(',')}}`;
+  }
+
+  private applyDetail(kind: DetailKind, coalesce: string): void {
+    const layer = this.adjLayers[kind.id];
+    const params = this.detailParams(kind);
+    let command: string;
+    let body: string;
+    if (layer !== undefined) {
+      command = 'layer.setAdjustment';
+      body = this.setBody(params, layer, coalesce);
+    } else {
+      command = `layer.newAdjustmentLayer.${kind.id}`;
+      body = this.createBody(params, kind.title, coalesce);
+    }
+    const raw = native.execute(command, body, false) as string;
+    const reply = JSON.parse(raw) as Reply;
+    if (!reply.ok) {
+      this.adjStatus = `${kind.title}失败：${reply.error ?? '无回复'}`;
+      return;
+    }
+    if (layer === undefined) {
+      const root = JSON.parse(raw) as LayerCreateReply;
+      const id = root.result?.layer;
+      if (id !== undefined) this.adjLayers[kind.id] = id;
+    }
+    this.adjStatus = `${kind.title} · 图层 ${this.adjLayers[kind.id] ?? '?'}`;
+    this.refreshDocument();
+    this.requestFrame();
   }
 
   private addText(): void {
@@ -265,13 +524,147 @@ struct Index {
     const params: TextParams = { x: size, y: size * 2, size, text };
     if (this.edit('type.create', JSON.stringify(params))) {
       this.caption = '';
-      this.selectPanel(ToolPanel.None);
+      this.closePanel();
+    }
+  }
+
+  private jumpHistory(index: number): void {
+    const params: HistoryParams = { state: index };
+    if (this.edit('history.selectState', JSON.stringify(params))) {
+      this.hasSelection = false;
+      this.appliedFilter = '';
+      this.selectedFilter = '';
+      this.status = `历史 · 第 ${index + 1} 步`;
+    }
+  }
+
+  // ---- Smart filter library ----
+
+  private paramNumber(key: string, p: FilterParam): number {
+    const v = this.filterValues[`${this.selectedFilter}.${key}`];
+    return v === undefined ? p.initial : v;
+  }
+
+  private paramOption(key: string, p: FilterParam): number {
+    const v = this.filterOptions[`${this.selectedFilter}.${key}`];
+    return v === undefined ? p.initial : v;
+  }
+
+  private paramToggle(key: string, p: FilterParam): boolean {
+    const v = this.filterToggles[`${this.selectedFilter}.${key}`];
+    return v === undefined ? p.initialBool : v;
+  }
+
+  private paramJSON(key: string, p: FilterParam): string {
+    switch (p.kind) {
+      case FilterParamKind.Slider: {
+        const n = this.paramNumber(key, p);
+        return p.decimals === 0 ? `${Math.round(n)}` : `${n.toFixed(p.decimals)}`;
+      }
+      case FilterParamKind.Options: {
+        const i = Math.min(this.paramOption(key, p), p.options.length - 1);
+        return `"${p.options[Math.max(0, i)]}"`;
+      }
+      case FilterParamKind.Toggle:
+        return this.paramToggle(key, p) ? 'true' : 'false';
+    }
+  }
+
+  private filterParamsJSON(kind: FilterKind): string {
+    const parts: string[] = [];
+    for (const p of kind.params) parts.push(`"${p.key}":${this.paramJSON(p.key, p)}`);
+    return `{${parts.join(',')}}`;
+  }
+
+  private applyFilter(kind: FilterKind, replace: boolean): void {
+    if (replace) {
+      const del = this.exec('layer.smartFilter.delete', '{"index":0}', false);
+      if (!del.ok) return;
+      this.appliedFilter = '';
+    }
+    const needsAdd = this.appliedFilter === '';
+    if (needsAdd) {
+      const convert = this.exec('filter.convertForSmartFilters', '{}', false);
+      if (!convert.ok) {
+        this.status = '无法转换为智能对象：请选择有像素的图层';
+        return;
+      }
+    }
+    const params = this.filterParamsJSON(kind);
+    let cmd: string = kind.command;
+    let payload: string = params;
+    if (!needsAdd && kind.params.length > 0) {
+      cmd = 'layer.smartFilter.setParams';
+      payload = `{"index":0,"params":${params},"coalesce":"${this.dragKey}"}`;
+    }
+    const reply = this.exec(cmd, payload, false);
+    if (reply.ok) {
+      this.appliedFilter = kind.id;
+      this.status = `${kind.title} · 可再编辑`;
+      this.refreshDocument();
+      this.requestFrame();
+    }
+  }
+
+  private selectFilter(kind: FilterKind): void {
+    this.selectedFilter = kind.id;
+    this.dragKey = this.newDragKey();
+    for (const p of kind.params) {
+      if (p.kind === FilterParamKind.Slider) this.filterValues[`${kind.id}.${p.key}`] = p.initial;
+      else if (p.kind === FilterParamKind.Options) this.filterOptions[`${kind.id}.${p.key}`] = p.initial;
+      else this.filterToggles[`${kind.id}.${p.key}`] = p.initialBool;
+    }
+    const replace = this.appliedFilter !== '' && (this.appliedFilter !== kind.id || kind.params.length === 0);
+    this.applyFilter(kind, replace);
+  }
+
+  private changeFilterParam(key: string, value: number): void {
+    this.filterValues[`${this.selectedFilter}.${key}`] = value;
+    const kind = findFilter(this.selectedFilter);
+    if (kind && this.appliedFilter === this.selectedFilter) this.applyFilter(kind, false);
+  }
+
+  private applyCorrection(command: string, title: string, params: string = '{}'): void {
+    if (this.edit(command, params)) this.status = `已应用${title}`;
+  }
+
+  private applySelection(): void {
+    const params: SelectRectParams = {
+      x: Math.round(this.selX), y: Math.round(this.selY),
+      width: Math.round(this.selW), height: Math.round(this.selH),
+      feather: Math.round(this.selFeather)
+    };
+    if (this.edit('select.rect', JSON.stringify(params))) this.hasSelection = true;
+  }
+
+  private clearSelection(): void {
+    if (this.edit('select.none', '{}')) this.hasSelection = false;
+  }
+
+  private applyContentAware(): void {
+    if (!this.hasSelection) {
+      this.status = '先在“选区”工具里框出要消除的区域';
+      return;
+    }
+    if (this.edit('edit.contentAwareFill', '{"sampling":"auto","output":"new"}')) {
+      this.status = '已消除并新建图层';
+      this.hasSelection = false;
     }
   }
 
   private openGroup(panel: ToolPanel): void {
     if (panel === ToolPanel.Edit) this.editEntry = 1;
-    if (panel === ToolPanel.Color) this.colorEntry = 0;
+    if (panel === ToolPanel.Color) {
+      this.colorEntry = 0;
+      this.adjField = 'bc.brightness';
+    }
+    if (panel === ToolPanel.Filter || panel === ToolPanel.Mosaic) {
+      this.filterFamily = panel === ToolPanel.Mosaic ? 3 : 0;
+      this.selectedFilter = '';
+      this.appliedFilter = '';
+      this.dragKey = this.newDragKey();
+    }
+    if (panel === ToolPanel.History) this.refreshHistory();
     this.selectPanel(panel);
   }
 
@@ -294,6 +687,229 @@ struct Index {
   private leaveEditor(): void {
     this.selectPanel(ToolPanel.None);
     this.editing = false;
+  }
+
+  // ---- Builders ----
+
+  @Builder
+  private DockTile(group: DockGroup) {
+    Column({ space: 1 }) {
+      Text(group.glyph)
+        .fontSize(19)
+        .fontColor(group.enabled ? (this.panel === group.id ? ACCENT : LABEL) : SECONDARY)
+        .height(24)
+        .textAlign(TextAlign.Center)
+      Text(group.label)
+        .fontSize(10.5)
+        .fontColor(group.enabled ? (this.panel === group.id ? ACCENT : LABEL) : SECONDARY)
+        .height(16)
+        .textAlign(TextAlign.Center)
+    }
+    .width(50)
+    .height(52)
+    .justifyContent(FlexAlign.Center)
+    .opacity(group.enabled ? 1 : 0.5)
+    .onClick(() => { if (group.enabled) this.openGroup(group.id); })
+  }
+
+  @Builder
+  private IconButton(glyph: string, label: string, action: () => void, enabled: boolean = true) {
+    Button(glyph, { type: ButtonType.Normal })
+      .width(36).height(36).borderRadius(18).padding(0)
+      .backgroundColor(Color.Transparent).fontColor(LABEL).fontSize(17)
+      .opacity(enabled ? 1 : 0.4)
+      .onClick(() => { if (enabled) action(); })
+      .accessibilityText(label)
+  }
+
+  @Builder
+  private PanelHead(title: string, done: boolean, onDone: () => void) {
+    Row({ space: 4 }) {
+      Button('✕', { type: ButtonType.Normal })
+        .width(44).height(48).padding(0)
+        .backgroundColor(Color.Transparent).fontColor(SECONDARY).fontSize(17)
+        .onClick(() => { this.closePanel(); })
+      Text(title).fontSize(13).fontColor(SECONDARY).layoutWeight(1).textAlign(TextAlign.Center)
+      if (done) {
+        Button('✓', { type: ButtonType.Normal })
+          .width(44).height(48).padding(0)
+          .backgroundColor(Color.Transparent).fontColor(ACCENT).fontSize(17)
+          .onClick(onDone)
+      } else {
+        Text('').width(44)
+      }
+    }
+    .width('100%').height(52).padding({ left: 8, right: 8 })
+    .backgroundColor(CHROME_BG)
+    .border({ width: { top: 1 }, color: HAIRLINE })
+  }
+
+  @Builder
+  private FilterLibraryBody() {
+    Column({ space: 6 }) {
+      Scroll() {
+        Row({ space: 2 }) {
+          ForEach(FILTER_FAMILIES, (family: FilterFamily, i: number) => {
+            Text(family.title)
+              .fontSize(12)
+              .fontColor(this.filterFamily === i ? ACCENT : SECONDARY)
+              .height(32).padding({ left: 9, right: 9 })
+              .onClick(() => { this.filterFamily = i; })
+          }, (family: FilterFamily, i: number) => family.id)
+        }
+      }
+      .scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
+
+      Scroll() {
+        Column({ space: 8 }) {
+          ForEach(FILTER_FAMILIES[this.filterFamily].filters, (kind: FilterKind) => {
+            Column({ space: 4 }) {
+              Button(kind.title, { type: ButtonType.Normal })
+                .width('100%').height(38).borderRadius(8)
+                .backgroundColor(this.selectedFilter === kind.id ? '#2A1A10' : CONTROL_BG)
+                .fontColor(this.selectedFilter === kind.id ? ACCENT : LABEL).fontSize(12.5)
+                .onClick(() => { this.selectFilter(kind); })
+              if (this.selectedFilter === kind.id) {
+                ForEach(kind.params, (p: FilterParam) => {
+                  Column({ space: 2 }) {
+                    if (p.kind === FilterParamKind.Slider) {
+                      Row() {
+                        Text(p.title).fontSize(11.5).fontColor(LABEL).layoutWeight(1)
+                        Text(`${this.paramNumber(p.key, p).toFixed(p.decimals)}`)
+                          .fontSize(11).fontColor(SECONDARY)
+                      }.width('100%')
+                      Slider({ value: this.paramNumber(p.key, p), min: p.min, max: p.max, step: p.step })
+                        .selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White)
+                        .width('100%')
+                        .onChange((value: number) => { this.changeFilterParam(p.key, value); })
+                    } else if (p.kind === FilterParamKind.Options) {
+                      Text(p.title).fontSize(11.5).fontColor(LABEL).width('100%')
+                      Scroll() {
+                        Row({ space: 4 }) {
+                          ForEach(p.options, (opt: string, oi: number) => {
+                            Text(opt)
+                              .fontSize(11)
+                              .fontColor(this.paramOption(p.key, p) === oi ? ACCENT : SECONDARY)
+                              .padding({ left: 8, right: 8 }).height(28)
+                              .borderRadius(6)
+                              .backgroundColor(this.paramOption(p.key, p) === oi ? '#2A1A10' : CONTROL_BG)
+                              .onClick(() => {
+                                this.filterOptions[`${kind.id}.${p.key}`] = oi;
+                                const k = findFilter(this.selectedFilter);
+                                if (k && this.appliedFilter === this.selectedFilter) this.applyFilter(k, false);
+                              })
+                          }, (opt: string, oi: number) => `${p.key}.${oi}`)
+                        }
+                      }
+                      .scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
+                    } else {
+                      Row() {
+                        Text(p.title).fontSize(11.5).fontColor(LABEL).layoutWeight(1)
+                        Toggle({ type: ToggleType.Switch, isOn: this.paramToggle(p.key, p) })
+                          .selectedColor(ACCENT)
+                          .onChange((isOn: boolean) => {
+                            this.filterToggles[`${kind.id}.${p.key}`] = isOn;
+                            const k = findFilter(this.selectedFilter);
+                            if (k && this.appliedFilter === this.selectedFilter) this.applyFilter(k, false);
+                          })
+                      }.width('100%')
+                    }
+                  }.width('100%')
+                }, (p: FilterParam) => p.key)
+              }
+            }.width('100%')
+          }, (kind: FilterKind) => kind.id)
+        }.width('100%')
+      }
+      .scrollable(ScrollDirection.Vertical).width('100%').layoutWeight(1)
+      if (this.status) {
+        Text(this.status).fontColor('#FF9E8C').fontSize(11.5).width('100%')
+      }
+    }
+    .width('100%').height('100%')
+  }
+
+  @Builder
+  private SelectionBody() {
+    Column({ space: 8 }) {
+      Text('在文档坐标里拖出矩形选区，作为消除与局部调整的作用域。').fontSize(11.5).fontColor(SECONDARY)
+      Column({ space: 2 }) {
+        Row() { Text('X').fontSize(12).fontColor(LABEL).layoutWeight(1); Text(`${Math.round(this.selX)}`).fontSize(11).fontColor(SECONDARY) }.width('100%')
+        Slider({ value: this.selX, min: 0, max: 1200, step: 1 }).selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White).width('100%')
+          .onChange((v: number) => { this.selX = v; })
+      }.width('100%')
+      Column({ space: 2 }) {
+        Row() { Text('Y').fontSize(12).fontColor(LABEL).layoutWeight(1); Text(`${Math.round(this.selY)}`).fontSize(11).fontColor(SECONDARY) }.width('100%')
+        Slider({ value: this.selY, min: 0, max: 1200, step: 1 }).selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White).width('100%')
+          .onChange((v: number) => { this.selY = v; })
+      }.width('100%')
+      Column({ space: 2 }) {
+        Row() { Text('宽度').fontSize(12).fontColor(LABEL).layoutWeight(1); Text(`${Math.round(this.selW)}`).fontSize(11).fontColor(SECONDARY) }.width('100%')
+        Slider({ value: this.selW, min: 1, max: 1200, step: 1 }).selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White).width('100%')
+          .onChange((v: number) => { this.selW = v; })
+      }.width('100%')
+      Column({ space: 2 }) {
+        Row() { Text('高度').fontSize(12).fontColor(LABEL).layoutWeight(1); Text(`${Math.round(this.selH)}`).fontSize(11).fontColor(SECONDARY) }.width('100%')
+        Slider({ value: this.selH, min: 1, max: 1200, step: 1 }).selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White).width('100%')
+          .onChange((v: number) => { this.selH = v; })
+      }.width('100%')
+      Column({ space: 2 }) {
+        Row() { Text('羽化').fontSize(12).fontColor(LABEL).layoutWeight(1); Text(`${Math.round(this.selFeather)}`).fontSize(11).fontColor(SECONDARY) }.width('100%')
+        Slider({ value: this.selFeather, min: 0, max: 100, step: 1 }).selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White).width('100%')
+          .onChange((v: number) => { this.selFeather = v; })
+      }.width('100%')
+      Row({ space: 6 }) {
+        Button('建立选区', { type: ButtonType.Normal }).layoutWeight(1).height(40).borderRadius(8)
+          .backgroundColor(ACCENT).fontColor(Color.White).fontSize(12.5).onClick(() => { this.applySelection(); })
+        Button('清除', { type: ButtonType.Normal }).layoutWeight(1).height(40).borderRadius(8)
+          .backgroundColor(CONTROL_BG).fontColor(LABEL).fontSize(12.5).onClick(() => { this.clearSelection(); })
+      }.width('100%')
+      if (this.hasSelection) {
+        Text('选区已启用 · 滤镜与调色以它为蒙版').fontColor(ACCENT).fontSize(11.5)
+      }
+      if (this.status) { Text(this.status).fontColor('#FF9E8C').fontSize(11.5) }
+    }.width('100%')
+  }
+
+  @Builder
+  private RemoveBody() {
+    Column({ space: 8 }) {
+      Text(this.hasSelection
+        ? '用选区周围的像素填充，输出到新图层，一步可撤销'
+        : '先在“选区”工具里框出要消除的区域')
+        .fontSize(11.5).fontColor(SECONDARY)
+      Button('自动消除', { type: ButtonType.Normal })
+        .width('100%').height(42).borderRadius(8)
+        .backgroundColor(this.hasSelection ? ACCENT : CONTROL_BG)
+        .fontColor(this.hasSelection ? Color.White : SECONDARY).fontSize(13)
+        .enabled(this.hasSelection)
+        .onClick(() => { this.applyContentAware(); })
+      if (this.status) { Text(this.status).fontColor('#FF9E8C').fontSize(11.5) }
+    }.width('100%')
+  }
+
+  @Builder
+  private HistoryBody() {
+    Column({ space: 4 }) {
+      Text('点任意步骤跳转；未做新操作时，后面的步骤仍可前进。').fontSize(11).fontColor(SECONDARY).width('100%')
+      Scroll() {
+        Column({ space: 4 }) {
+          ForEach(this.historyLabels, (label: string, index: number) => {
+            Row({ space: 8 }) {
+              Text(`${index + 1}`).fontSize(11).fontColor(index === this.historyCurrent ? ACCENT : SECONDARY).width(24)
+              Text(label.length > 0 ? label : '未命名操作').fontSize(12.5).fontColor(LABEL).layoutWeight(1)
+              if (index === this.historyCurrent) {
+                Text('•').fontSize(16).fontColor(ACCENT).width(16)
+              }
+            }
+            .width('100%').height(38).borderRadius(8).padding({ left: 10, right: 10 })
+            .backgroundColor(index === this.historyCurrent ? '#2A1A10' : CONTROL_BG)
+            .onClick(() => { if (index !== this.historyCurrent) this.jumpHistory(index); })
+          }, (label: string, index: number) => `${index}.${label}`)
+        }.width('100%')
+      }.scrollable(ScrollDirection.Vertical).width('100%').layoutWeight(1)
+      if (this.status) { Text(this.status).fontColor('#FF9E8C').fontSize(11.5) }
+    }.width('100%').height('100%')
   }
 
   @Builder
@@ -340,31 +956,6 @@ struct Index {
   }
 
   @Builder
-  private GroupButton(label: string, enabled: boolean, selected: boolean, action: () => void) {
-    Button(label, { type: ButtonType.Normal })
-      .height(52)
-      .padding({ left: 10, right: 10 })
-      .backgroundColor(Color.Transparent)
-      .fontColor(selected ? ACCENT : SECONDARY)
-      .fontSize(12.5)
-      .fontWeight(selected ? FontWeight.Medium : FontWeight.Normal)
-      .opacity(enabled ? 1 : 0.5)
-      .onClick(() => { if (enabled) action(); })
-  }
-
-  @Builder
-  private EntryText(label: string, selected: boolean, enabled: boolean, action: () => void) {
-    Text(label)
-      .fontSize(12)
-      .fontColor(selected ? ACCENT : SECONDARY)
-      .fontWeight(selected ? FontWeight.Medium : FontWeight.Normal)
-      .opacity(enabled ? 1 : 0.5)
-      .height(48)
-      .padding({ left: 10, right: 10 })
-      .onClick(() => { if (enabled) action(); })
-  }
-
-  @Builder
   private EditHead() {
     Row({ space: 4 }) {
       Button('✕', { type: ButtonType.Normal })
@@ -384,29 +975,29 @@ struct Index {
       } else if (this.panel === ToolPanel.Color) {
         Scroll() {
           Row({ space: 2 }) {
-            this.EntryText('光效', true, true, () => {})
-            this.EntryText('色彩', false, false, () => {})
-            this.EntryText('细节', false, false, () => {})
-            this.EntryText('光线矫正', false, false, () => {})
+            this.EntryText('光效', this.colorEntry === 0, true, () => {
+              this.colorEntry = 0; this.adjField = 'bc.brightness';
+            })
+            this.EntryText('色彩', this.colorEntry === 1, true, () => {
+              this.colorEntry = 1; this.adjField = 'hsl.hue';
+            })
+            this.EntryText('细节', this.colorEntry === 2, true, () => { this.colorEntry = 2; })
+            this.EntryText('光线矫正', this.colorEntry === 3, true, () => { this.colorEntry = 3; })
           }
         }
         .scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).layoutWeight(1)
       } else {
-        Text(this.panel === ToolPanel.Layers ? '图层' : '文字')
-          .fontSize(12).fontColor(SECONDARY).layoutWeight(1).textAlign(TextAlign.Center)
+        Text(this.panelTitle()).fontSize(12).fontColor(SECONDARY).layoutWeight(1).textAlign(TextAlign.Center)
       }
-      if (this.panel === ToolPanel.Color) {
+      if (this.panel === ToolPanel.Color || this.panel === ToolPanel.Text || this.panel === ToolPanel.Selection) {
         Button('✓', { type: ButtonType.Normal })
           .width(44).height(48).padding(0)
           .backgroundColor(Color.Transparent).fontColor(ACCENT).fontSize(17)
-          .onClick(() => { this.applyAdjustment(); this.closePanel(); })
-      } else if (this.panel === ToolPanel.Text) {
-        Button('✓', { type: ButtonType.Normal })
-          .width(44).height(48).padding(0)
-          .backgroundColor(Color.Transparent).fontColor(ACCENT).fontSize(17)
-          .enabled(this.caption.trim().length > 0)
-          .opacity(this.caption.trim().length > 0 ? 1 : 0.5)
-          .onClick(() => { this.addText(); })
+          .onClick(() => {
+            if (this.panel === ToolPanel.Color) { this.closePanel(); }
+            else if (this.panel === ToolPanel.Text) { this.addText(); }
+            else if (this.panel === ToolPanel.Selection) { this.applySelection(); this.closePanel(); }
+          })
       } else {
         Text('').width(44)
       }
@@ -417,8 +1008,32 @@ struct Index {
   }
 
   @Builder
+  private EntryText(label: string, selected: boolean, enabled: boolean, action: () => void) {
+    Text(label)
+      .fontSize(12)
+      .fontColor(selected ? ACCENT : SECONDARY)
+      .fontWeight(selected ? FontWeight.Medium : FontWeight.Normal)
+      .opacity(enabled ? 1 : 0.5)
+      .height(48)
+      .padding({ left: 10, right: 10 })
+      .onClick(() => { if (enabled) action(); })
+  }
+
+  private panelTitle(): string {
+    if (this.panel === ToolPanel.Layers) return '图层'
+    if (this.panel === ToolPanel.Text) return '文字'
+    if (this.panel === ToolPanel.Filter) return '智能滤镜库'
+    if (this.panel === ToolPanel.Selection) return '选区'
+    if (this.panel === ToolPanel.Remove) return '消除'
+    if (this.panel === ToolPanel.History) return '历史'
+    if (this.panel === ToolPanel.Mosaic) return '像素化'
+    return ''
+  }
+
+  @Builder
   private Inspector() {
     Column({ space: 12 }) {
+      this.EditHead()
       if (this.panel === ToolPanel.Layers) {
         Scroll() {
           Column({ space: 6 }) {
@@ -449,22 +1064,19 @@ struct Index {
           .onSubmit(() => { this.addText(); })
           .onChange((text: string) => { this.caption = text; })
       } else if (this.panel === ToolPanel.Color) {
-        Row() {
-          Text('亮度').fontSize(13).fontColor(LABEL).layoutWeight(1)
-          Text(`${this.brightnessValue}`).fontSize(12).fontColor(SECONDARY)
-        }.width('100%')
-        Slider({ value: this.brightnessValue, min: -100, max: 100 })
-          .selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White)
-          .onChange((value: number) => { this.brightnessValue = Math.round(value); })
-        Row() {
-          Text('对比度').fontSize(13).fontColor(LABEL).layoutWeight(1)
-          Text(`${this.contrastValue}`).fontSize(12).fontColor(SECONDARY)
-        }.width('100%')
-        Slider({ value: this.contrastValue, min: -100, max: 100 })
-          .selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White)
-          .onChange((value: number) => { this.contrastValue = Math.round(value); })
+        this.ColorBody()
+      } else if (this.panel === ToolPanel.Filter || this.panel === ToolPanel.Mosaic) {
+        this.FilterLibraryBody()
+      } else if (this.panel === ToolPanel.Selection) {
+        this.SelectionBody()
+      } else if (this.panel === ToolPanel.Remove) {
+        this.RemoveBody()
+      } else if (this.panel === ToolPanel.History) {
+        this.HistoryBody()
       }
-      if (this.status) {
+      if (this.status && this.panel !== ToolPanel.Filter && this.panel !== ToolPanel.Mosaic
+          && this.panel !== ToolPanel.Selection && this.panel !== ToolPanel.Remove
+          && this.panel !== ToolPanel.History) {
         Text(this.status).fontColor('#FF9E8C').fontSize(12.5)
       }
     }
@@ -474,6 +1086,153 @@ struct Index {
     .backgroundColor(CHROME_BG)
     .border({ width: { top: 1 }, color: HAIRLINE })
     .margin({ bottom: this.panel === ToolPanel.Text ? Math.max(0, this.keyboardHeight - 48) : 0 })
+    .constraintSize({ maxHeight: this.panel === ToolPanel.Filter || this.panel === ToolPanel.Mosaic || this.panel === ToolPanel.History ? 420 : 640 })
+  }
+
+  @Builder
+  private FieldSlider(group: string, f: AdjField) {
+    Column({ space: 4 }) {
+      Row() {
+        Text(f.title).fontSize(13).fontColor(LABEL).layoutWeight(1)
+        Text(this.formatAdj(f, this.adjValue(group, f))).fontSize(12).fontColor(SECONDARY)
+      }.width('100%')
+      Slider({ value: this.adjValue(group, f), min: f.min, max: f.max, step: f.step })
+        .selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White)
+        .onChange((value: number) => {
+          this.setAdjValue(group, f, value);
+          const g = findGroup(group === 'bc' || group === 'exposure' ? LIGHT_GROUPS : COLOR_GROUPS, group);
+          if (g !== undefined) this.applyGroup(g, `adj:${group}`);
+        })
+    }.width('100%')
+  }
+
+  @Builder
+  private FieldStrip(groups: AdjGroup[]) {
+    Scroll() {
+      Row({ space: 2 }) {
+        ForEach(groups, (g: AdjGroup) => {
+          this.Tile(g.title, this.adjField.startsWith(g.id + '.'), true, () => {
+            if (g.fields.length > 0) this.adjField = `${g.id}.${g.fields[0].key}`;
+          })
+        }, (g: AdjGroup) => g.id)
+      }
+    }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
+  }
+
+  @Builder
+  private Tile(label: string, selected: boolean, enabled: boolean, action: () => void) {
+    Button(label, { type: ButtonType.Normal })
+      .fontSize(12).height(44).padding({ left: 10, right: 10 })
+      .fontColor(selected ? ACCENT : (enabled ? LABEL : SECONDARY))
+      .backgroundColor(selected ? '#2A1A10' : CONTROL_BG)
+      .opacity(enabled ? 1 : 0.4)
+      .onClick(() => { if (enabled) action(); })
+  }
+
+  @Builder
+  private GroupFieldsBody(groups: AdjGroup[]) {
+    Column({ space: 12 }) {
+      this.FieldStrip(groups)
+      ForEach(groups, (g: AdjGroup) => {
+        if (this.adjField.startsWith(g.id + '.')) {
+          ForEach(g.fields, (f: AdjField) => { this.FieldSlider(g.id, f) }, (f: AdjField) => f.key)
+        }
+      }, (g: AdjGroup) => g.id)
+    }.width('100%')
+  }
+
+  @Builder
+  private OneShotBody(items: AdjOneShot[]) {
+    Column({ space: 8 }) {
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(items, (item: AdjOneShot) => {
+          this.Tile(item.title, false, true, () => { this.applyOneShot(item); })
+        }, (item: AdjOneShot) => item.command)
+      }
+      Text(this.adjStatus).fontSize(11).fontColor(SECONDARY)
+    }.width('100%')
+  }
+
+  @Builder
+  private DetailBody() {
+    Column({ space: 10 }) {
+      Scroll() {
+        Row({ space: 2 }) {
+          ForEach(DETAIL_KINDS, (d: DetailKind) => {
+            Button(d.title, { type: ButtonType.Normal })
+              .fontSize(12).height(44).padding({ left: 10, right: 10 })
+              .fontColor(this.detailId === d.id ? ACCENT : LABEL)
+              .backgroundColor(this.detailId === d.id ? '#2A1A10' : CONTROL_BG)
+              .onClick(() => { this.detailId = d.id; this.detailKind = d; })
+          }, (d: DetailKind) => d.id)
+        }
+      }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
+
+      if (this.detailKind.shape === DetailShape.OneShot) {
+        Button(`应用${this.detailKind.title}`, { type: ButtonType.Normal }).fontSize(13).height(44).width('100%')
+          .backgroundColor(ACCENT).fontColor(INK)
+          .onClick(() => { this.applyDetail(this.detailKind, `adj.detail:${this.newDragKey()}`); })
+      }
+      if (this.detailKind.shape === DetailShape.Single ||
+          this.detailKind.shape === DetailShape.Channels ||
+          this.detailKind.shape === DetailShape.Selective) {
+        ForEach(this.detailKind.fields, (f: AdjField) => {
+          this.DetailFieldSlider(this.detailKind, f)
+        }, (f: AdjField) => f.key)
+      }
+      if (this.detailKind.shape === DetailShape.Selective ||
+          this.detailKind.shape === DetailShape.Presets) {
+        this.PresetStrip(this.detailKind)
+      }
+      Text(this.adjStatus).fontSize(11).fontColor(SECONDARY)
+    }.width('100%')
+  }
+
+  @Builder
+  private DetailFieldSlider(kind: DetailKind, f: AdjField) {
+    Column({ space: 4 }) {
+      Row() {
+        Text(f.title).fontSize(13).fontColor(LABEL).layoutWeight(1)
+        Text(this.formatAdj(f, this.adjValue(kind.id, f))).fontSize(12).fontColor(SECONDARY)
+      }.width('100%')
+      Slider({ value: this.adjValue(kind.id, f), min: f.min, max: f.max, step: f.step })
+        .selectedColor(ACCENT).trackColor('#2A2C31').blockColor(Color.White)
+        .onChange((value: number) => {
+          this.setAdjValue(kind.id, f, value);
+          this.applyDetail(kind, `adj.detail:${kind.id}`);
+        })
+    }.width('100%')
+  }
+
+  @Builder
+  private PresetStrip(kind: DetailKind) {
+    Scroll() {
+      Row({ space: 2 }) {
+        ForEach(kind.presets, (p: AdjPreset) => {
+          this.Tile(p.title, this.detailPreset[kind.id] === p.title, true, () => {
+            this.detailPreset[kind.id] = p.title;
+            this.applyDetail(kind, `adj.detail:${kind.id}:${p.title}`);
+          })
+        }, (p: AdjPreset) => p.title)
+      }
+    }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
+  }
+
+  @Builder
+  private ColorBody() {
+    Column({ space: 12 }) {
+      if (this.colorEntry === 0) {
+        this.GroupFieldsBody(LIGHT_GROUPS)
+      } else if (this.colorEntry === 1) {
+        this.GroupFieldsBody(COLOR_GROUPS)
+      } else if (this.colorEntry === 2) {
+        this.DetailBody()
+      } else {
+        this.OneShotBody(LIGHT_FIXES)
+        Text('一次性校正').fontSize(12).fontColor(LABEL).margin({ top: 4 })
+        this.OneShotBody(QUICK_CORRECTIONS)
+      }
+    }.width('100%')
   }
 
   @Builder
@@ -487,30 +1246,16 @@ struct Index {
 
   build() {
     Column() {
-      Row({ space: 8 }) {
-        Button('‹', { type: ButtonType.Normal })
-          .width(36).height(36).borderRadius(18)
-          .backgroundColor(Color.Transparent).fontColor(LABEL).fontSize(24)
-          .padding(0)
-          .onClick(() => { this.leaveEditor(); })
+      Row({ space: 4 }) {
+        this.IconButton('‹', '返回图库', () => { this.leaveEditor(); })
         Column({ space: 2 }) {
           Text('PhotoCraft').fontColor(LABEL).fontSize(16).fontWeight(FontWeight.Medium)
           Text(this.dimensions).fontColor(SECONDARY).fontSize(11.5)
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-        Button('↶', { type: ButtonType.Normal })
-          .width(36).height(36).borderRadius(18)
-          .backgroundColor(Color.Transparent).fontColor(LABEL).fontSize(18)
-          .padding(0)
-          .onClick(() => { this.edit('edit.undo', '{}'); })
-        Button('↷', { type: ButtonType.Normal })
-          .width(36).height(36).borderRadius(18)
-          .backgroundColor(Color.Transparent).fontColor(LABEL).fontSize(18)
-          .padding(0)
-          .onClick(() => { this.edit('edit.redo', '{}'); })
-        Button('图层', { type: ButtonType.Normal })
-          .height(34).padding({ left: 10, right: 10 }).borderRadius(7)
-          .backgroundColor(Color.Transparent).fontColor(LABEL).fontSize(12.5)
-          .onClick(() => { this.openGroup(ToolPanel.Layers); })
+        this.IconButton('↶', '撤销', () => { this.edit('edit.undo', '{}'); })
+        this.IconButton('↷', '重做', () => { this.edit('edit.redo', '{}'); })
+        this.IconButton('▤', '图层', () => { this.selectPanel(ToolPanel.Layers); })
+        this.IconButton('◷', '历史', () => { this.openGroup(ToolPanel.History); })
         Button('完成', { type: ButtonType.Normal })
           .height(34).padding({ left: 14, right: 14 }).borderRadius(7)
           .backgroundColor(ACCENT).fontColor(Color.White).fontSize(13)
@@ -534,20 +1279,10 @@ struct Index {
         }
       }.width('100%').layoutWeight(1).backgroundColor(CANVAS_BG)
 
-      if (this.panel !== ToolPanel.None) {
-        this.EditHead()
-      } else {
+      if (this.panel === ToolPanel.None) {
         Scroll() {
           Row({ space: 2 }) {
-            this.GroupButton('滤镜', false, false, () => {})
-            this.GroupButton('编辑', true, false, () => { this.openGroup(ToolPanel.Edit); })
-            this.GroupButton('调色', true, false, () => { this.openGroup(ToolPanel.Color); })
-            this.GroupButton('消除', false, false, () => {})
-            this.GroupButton('文字', true, false, () => { this.openGroup(ToolPanel.Text); })
-            this.GroupButton('贴纸', false, false, () => {})
-            this.GroupButton('边框', false, false, () => {})
-            this.GroupButton('涂鸦', false, false, () => {})
-            this.GroupButton('马赛克', false, false, () => {})
+            ForEach(DOCK, (group: DockGroup) => { this.DockTile(group) }, (group: DockGroup) => String(group.id))
           }
         }
         .scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)

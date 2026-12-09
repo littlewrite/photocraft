@@ -80,7 +80,7 @@ enum EditorGroup: String, CaseIterable, Identifiable {
     /// Groups whose entries lead to an engine-backed path today.
     var isAvailable: Bool {
         switch self {
-        case .edit, .selection, .color, .text: return true
+        case .edit, .selection, .color, .text, .remove, .mosaic: return true
         default: return false
         }
     }
@@ -107,7 +107,7 @@ enum EditorGroup: String, CaseIterable, Identifiable {
             return [
                 EditorGroupEntry(title: "光效"),
                 EditorGroupEntry(title: "色彩"),
-                EditorGroupEntry(title: "细节", enabled: false),
+                EditorGroupEntry(title: "细节"),
                 EditorGroupEntry(title: "光线矫正"),
             ]
         default:

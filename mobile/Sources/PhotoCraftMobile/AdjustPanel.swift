@@ -92,12 +92,14 @@ enum AdjField: String, CaseIterable {
 enum AdjCategory: String, CaseIterable {
     case light
     case color
+    case detail
     case lightFix
 
     var title: String {
         switch self {
         case .light: return "亮度/对比度"
         case .color: return "饱和度"
+        case .detail: return "细节"
         case .lightFix: return "光线矫正"
         }
     }
@@ -107,6 +109,7 @@ enum AdjCategory: String, CaseIterable {
         switch self {
         case .light: return "光效"
         case .color: return "色彩"
+        case .detail: return "细节"
         case .lightFix: return "光线矫正"
         }
     }
@@ -116,7 +119,7 @@ enum AdjCategory: String, CaseIterable {
         case .light: return [.brightness, .contrast, .exposure, .offset]
         case .color: return [.hue, .saturation, .lightness, .vibrance,
                              .temperature, .tint]
-        case .lightFix: return []
+        case .detail, .lightFix: return []
         }
     }
 }

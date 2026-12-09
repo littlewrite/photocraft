@@ -424,6 +424,10 @@ struct ContentView: View {
     @State private var filterLayer: Int?
     @State private var showHistory = false
     @State private var historyRows: [HistoryRow] = []
+    /// Desktop-backed tool panel (smart filters / corrections / content-aware / perspective).
+    @State private var showDesktopTool = false
+    @State private var desktopTool: DesktopTool = .smartFilter
+    @State private var desktopFocusFamily: String? = nil
     @State private var showPicker = false
     @StateObject private var batch = BatchController()
     @State private var showBatch = false
@@ -1657,6 +1661,22 @@ struct ContentView: View {
                 if cropMode {
                     CropPanel(selected: cropAspect, select: selectCropRatio)
                         .background(MobileStyle.chrome)
+                } else if showDesktopTool {
+                    DesktopToolPanel(
+                        tool: desktopTool,
+                        run: { command, params in adjustCommand(command, params) },
+                        close: { selectInspector(nil) },
+                        hasSelection: selectionActive,
+                        documentSize: docSize,
+                        focusFamily: desktopFocusFamily)
+                        .id("desktop-\(desktopTool.rawValue)-\(desktopFocusFamily ?? "")")
+                        .background(MobileStyle.chrome)
+                } else if showAdjust && adjustCategory == .detail {
+                    DetailAdjustPanel(
+                        close: { closeAdjust(revert: true) },
+                        run: { command, params in adjustCommand(command, params) },
+                        appliesToSelection: selectionActive)
+                        .background(MobileStyle.chrome)
                 } else if showAdjust {
                     AdjustPanel(close: { closeAdjust(revert: true) },
                                 run: { command, params in adjustCommand(command, params) },
@@ -1846,6 +1866,7 @@ struct ContentView: View {
         showLayers = panel == .layers
         showAdjust = panel == .adjust
         showTransform = panel == .transform
+        showDesktopTool = panel == .desktopTool
     }
 
     @MainActor
@@ -2012,13 +2033,14 @@ struct ContentView: View {
 
     private var isEditSession: Bool {
         showAdjust || cropMode || showLayers || showTransform || moveMode
-            || filterMode || showText || showAI
+            || filterMode || showText || showAI || showDesktopTool
     }
 
     /// The group's second level, shown between ✕ and ✓ while its sub-tool is
     /// open. 编辑 and 调色 share one row; 滤镜 carries its presets; the other
     /// groups keep a caption.
     private var footEntries: [EditorGroupEntry] {
+        if showDesktopTool { return DesktopTool.allCases.map { EditorGroupEntry(title: $0.shortTitle) } }
         if filterMode { return EditorGroup.filter.entries }
         if cropMode || showTransform { return EditorGroup.edit.entries }
         if showAdjust { return EditorGroup.color.entries }
@@ -2027,6 +2049,7 @@ struct ContentView: View {
     }
 
     private var footEntrySelection: Int? {
+        if showDesktopTool { return DesktopTool.allCases.firstIndex(of: desktopTool) }
         if filterMode { return filterChoice }
         if cropMode { return 0 }
         if showTransform { return 1 }
@@ -2037,6 +2060,7 @@ struct ContentView: View {
             switch adjustCategory {
             case .light: return 0
             case .color: return 1
+            case .detail: return 2
             case .lightFix: return 3
             }
         }
@@ -2048,6 +2072,10 @@ struct ContentView: View {
     /// until ✓, so leaving it drops the frame rather than cropping silently.
     @MainActor
     private func selectFootEntry(_ index: Int) {
+        if showDesktopTool {
+            if index < DesktopTool.allCases.count { desktopTool = DesktopTool.allCases[index] }
+            return
+        }
         if filterMode {
             applyFilter(index)
             return
@@ -2075,6 +2103,7 @@ struct ContentView: View {
         if showAdjust {
             if index == 0 { adjustCategory = .light }
             if index == 1 { adjustCategory = .color }
+            if index == 2 { adjustCategory = .detail }
             if index == 3 { adjustCategory = .lightFix }
         }
     }
@@ -2106,6 +2135,16 @@ struct ContentView: View {
             selectInspector(nil)
             showText = true
             textDraft = ""
+        case .remove:
+            filterMode = false
+            desktopTool = .contentAware
+            desktopFocusFamily = nil
+            DispatchQueue.main.async { selectInspector(.desktopTool) }
+        case .mosaic:
+            filterMode = false
+            desktopTool = .smartFilter
+            desktopFocusFamily = "pixelate"
+            DispatchQueue.main.async { selectInspector(.desktopTool) }
         default:
             break
         }
@@ -2147,6 +2186,8 @@ struct ContentView: View {
             closeTransform(revert: true)
         } else if filterMode {
             closeFilter(revert: true)
+        } else if showDesktopTool {
+            selectInspector(nil)
         } else if showText {
             showText = false
         } else {
@@ -2161,6 +2202,7 @@ struct ContentView: View {
         if showAdjust { return "收起" }
         if showLayers { return "关闭图层" }
         if filterMode { return "取消滤镜" }
+        if showDesktopTool { return "关闭" }
         if showText { return "关闭文字" }
         return "取消变换"
     }
@@ -2169,6 +2211,7 @@ struct ContentView: View {
         if moveMode { return "拖动画面里的图层" }
         if cropMode { return cropSizeText }
         if showLayers { return "图层 \(layers.count)" }
+        if showDesktopTool { return desktopTool.title }
         return nil
     }
 

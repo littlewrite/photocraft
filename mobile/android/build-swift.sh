@@ -64,7 +64,7 @@ for abi in "$@"; do
   unlink "$app/.build/android/$abi/out/Products/Release-android-aarch64/libPhotoCraftMobile.so" 2>/dev/null || true
   options=(--package-path "$app" --scratch-path "$app/.build/android/$abi"
     "${sdk_options[@]}" --triple "$arch-unknown-linux-android23" --static-swift-stdlib
-    --configuration release --product PhotoCraftMobile)
+    --configuration release --product PhotoCraftMobile --disable-sandbox)
   "$swift" build "${options[@]}"
   bin=$("$swift" build "${options[@]}" --show-bin-path)
   mkdir -p "$output/$abi"

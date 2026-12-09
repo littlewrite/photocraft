@@ -90,6 +90,7 @@ napi_value OpenPhoto(napi_env env, napi_callback_info info) {
 
 napi_value Ready(napi_env env, napi_callback_info) { return Integer(env, attached && sessionCreated ? 1 : 0); }
 napi_value View(napi_env env, napi_callback_info) { return Reply(env, pc_engine_view_transform()); }
+napi_value History(napi_env env, napi_callback_info) { return Reply(env, pc_engine_history()); }
 napi_value Present(napi_env env, napi_callback_info) { return Integer(env, pc_engine_present()); }
 napi_value Rebuild(napi_env env, napi_callback_info) {
     pc_engine_invalidate_proxy();
@@ -109,6 +110,7 @@ napi_value Init(napi_env env, napi_value exports) {
         {"execute", nullptr, Execute, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"openPhoto", nullptr, OpenPhoto, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"view", nullptr, View, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"history", nullptr, History, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"present", nullptr, Present, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"rebuild", nullptr, Rebuild, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"beginPreview", nullptr, BeginPreview, nullptr, nullptr, nullptr, napi_default, nullptr},

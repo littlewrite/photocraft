@@ -33,6 +33,8 @@ xcrun --sdk iphonesimulator swiftc \
   "$app/Sources/PhotoCraftMobile/MobileStyle.swift" \
   "$app/Sources/PhotoCraftMobile/LayersPanel.swift" \
   "$app/Sources/PhotoCraftMobile/AdjustPanel.swift" \
+  "$app/Sources/PhotoCraftMobile/DetailAdjustPanel.swift" \
+  "$app/Sources/PhotoCraftMobile/DesktopToolPanel.swift" \
   "$app/Sources/PhotoCraftMobile/TransformPanel.swift" \
   "$app/Sources/PhotoCraftMobile/EditorChrome.swift" \
   "$app/Sources/PhotoCraftMobile/PanelChrome.swift" \

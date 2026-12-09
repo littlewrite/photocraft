@@ -143,12 +143,14 @@ private func pc_ai_job_cancel(_ id: Int64) -> UnsafeMutablePointer<CChar>?
 @_silgen_name("pc_ai_bridge_run")
 private func pc_ai_bridge_run(_ job: Int64, _ kind: UnsafePointer<CChar>?) -> Int32
 
-#if os(Android)
+// Platform service bridge C ABIs. Declared on every platform; the concrete
+// implementation is supplied by each host's native module (Android: ai_jni.cpp,
+// Harmony: the product NAPI module). Keeping the declaration unconditional lets
+// the one shared SwiftUI source compile for Android and Harmony alike.
 @_silgen_name("pc_ime_log")
 private func pc_ime_log(_ text: UnsafePointer<CChar>?)
 @_silgen_name("pc_ui_bridge_request")
 private func pc_ui_bridge_request(_ what: UnsafePointer<CChar>?) -> Int32
-#endif
 
 @_silgen_name("pc_jni_ai_init")
 private func pc_jni_ai_init(_ env: UnsafeMutableRawPointer?, _ activity: UnsafeMutableRawPointer?)
@@ -1421,6 +1423,10 @@ struct PhotoCraftDemoView: View {
     @State private var selectionActive = false
     @State private var showText = false
     @State private var showHistory = false
+    /// The desktop-tool panel (smart filters / corrections / content-aware / perspective).
+    @State private var showDesktopTool = false
+    @State private var desktopTool: DesktopTool = .smartFilter
+    @State private var desktopFocusFamily: String? = nil
     @State private var historyRows: [HistoryRow] = []
     @State private var aiBoxes: [AIBox] = []
     @State private var aiPoints: [AIPosePoint] = []
@@ -1701,6 +1707,7 @@ struct PhotoCraftDemoView: View {
         showLayers = panel == .layers
         showAdjust = panel == .adjust
         showTransform = panel == .transform
+        showDesktopTool = panel == .desktopTool
         if panel == nil { sharedCanvas.restoreNavigationProxy() }
     }
 
@@ -1830,6 +1837,22 @@ struct PhotoCraftDemoView: View {
                 },
                 showsHeader: false))
         }
+        if showDesktopTool {
+            return AnyView(DesktopToolPanel(
+                tool: desktopTool,
+                run: { command, params in adjustCommand(command, params) },
+                close: { selectInspector(nil) },
+                hasSelection: selectionActive,
+                documentSize: canvas.documentSize,
+                focusFamily: desktopFocusFamily)
+                .id("desktop-\(desktopTool.rawValue)-\(desktopFocusFamily ?? "")"))
+        }
+        if showAdjust && adjustCategory == .detail {
+            return AnyView(DetailAdjustPanel(
+                close: { closeAdjust(revert: true) },
+                run: { command, params in adjustCommand(command, params) },
+                appliesToSelection: selectionActive))
+        }
         if showAdjust {
             return AnyView(AdjustPanel(close: { closeAdjust(revert: true) },
                 run: { command, params in adjustCommand(command, params) },
@@ -1878,7 +1901,7 @@ struct PhotoCraftDemoView: View {
                     if !canvas.editorCommandBusy { openLayersFromTopBar() }
                 })
 
-            AdaptiveWorkspace(showsInspector: showLayers || showAdjust || showTransform,
+            AdaptiveWorkspace(showsInspector: showLayers || showAdjust || showTransform || showDesktopTool,
                               overlaysCanvas: true,
                               inspectorHeight: showLayers ? 300 : (showAdjust ? 180 : 200)) {
                 ZStack {
@@ -1973,7 +1996,7 @@ struct PhotoCraftDemoView: View {
                     onSelectEntry: selectFootEntry)
                     .disabled(canvas.editorCommandBusy)
             } else {
-                EditorToolBar(active: nil, select: selectGroup)
+                EditorToolBar(active: nil, select: selectGroup, extraAvailable: [.filter])
                     .disabled(canvas.editorCommandBusy)
             }
 
@@ -1983,7 +2006,7 @@ struct PhotoCraftDemoView: View {
     }
 
     private var isEditSession: Bool {
-        showAdjust || cropMode || showLayers || showTransform || moveMode
+        showAdjust || cropMode || showLayers || showTransform || moveMode || showDesktopTool
     }
 
     private var cropCanApply: Bool {
@@ -1992,18 +2015,21 @@ struct PhotoCraftDemoView: View {
     }
 
     private var footEntries: [EditorGroupEntry] {
+        if showDesktopTool { return DesktopTool.allCases.map { EditorGroupEntry(title: $0.shortTitle) } }
         if cropMode || showTransform { return EditorGroup.edit.entries }
         if showAdjust { return EditorGroup.color.entries }
         return []
     }
 
     private var footEntrySelection: Int? {
+        if showDesktopTool { return DesktopTool.allCases.firstIndex(of: desktopTool) }
         if cropMode { return 0 }
         if showTransform { return 1 }
         if showAdjust {
             switch adjustCategory {
             case .light: return 0
             case .color: return 1
+            case .detail: return 2
             case .lightFix: return 3
             }
         }
@@ -2011,6 +2037,10 @@ struct PhotoCraftDemoView: View {
     }
 
     private func selectFootEntry(_ index: Int) {
+        if showDesktopTool {
+            if index < DesktopTool.allCases.count { desktopTool = DesktopTool.allCases[index] }
+            return
+        }
         if cropMode || showTransform {
             if index == 0, !cropMode {
                 if showTransform {
@@ -2029,6 +2059,7 @@ struct PhotoCraftDemoView: View {
         if showAdjust {
             if index == 0 { adjustCategory = .light }
             if index == 1 { adjustCategory = .color }
+            if index == 2 { adjustCategory = .detail }
             if index == 3 { adjustCategory = .lightFix }
         }
     }
@@ -2038,6 +2069,21 @@ struct PhotoCraftDemoView: View {
         case .edit:
             moveMode = false
             beginCrop()
+        case .filter:
+            dismissPanels()
+            desktopTool = .smartFilter
+            desktopFocusFamily = nil
+            DispatchQueue.main.async { selectInspector(.desktopTool) }
+        case .mosaic:
+            dismissPanels()
+            desktopTool = .smartFilter
+            desktopFocusFamily = "pixelate"
+            DispatchQueue.main.async { selectInspector(.desktopTool) }
+        case .remove:
+            dismissPanels()
+            desktopTool = .contentAware
+            desktopFocusFamily = nil
+            DispatchQueue.main.async { selectInspector(.desktopTool) }
         case .selection:
             dismissPanels()
             refreshLayers()
@@ -2087,6 +2133,8 @@ struct PhotoCraftDemoView: View {
             closeAdjust(revert: true)
         } else if showTransform {
             closeTransform(revert: true)
+        } else if showDesktopTool {
+            selectInspector(nil)
         } else {
             selectInspector(nil)
         }
@@ -2097,6 +2145,7 @@ struct PhotoCraftDemoView: View {
         if cropMode { return "取消" }
         if showAdjust { return "收起" }
         if showLayers { return "关闭图层" }
+        if showDesktopTool { return "关闭" }
         return "取消变换"
     }
 
@@ -2104,6 +2153,7 @@ struct PhotoCraftDemoView: View {
         if moveMode { return "拖动画面里的图层" }
         if cropMode { return cropSizeText }
         if showLayers { return "图层 \(layers.count)" }
+        if showDesktopTool { return desktopTool.title }
         return nil
     }
 

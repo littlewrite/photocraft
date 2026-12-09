@@ -847,8 +847,10 @@ final class PhotoCraftUITests: XCTestCase {
         for button in ["撤销", "重做", "图层", "滤镜", "编辑", "调色", "消除", "文字", "贴纸", "边框", "涂鸦", "马赛克"] {
             XCTAssertTrue(app.buttons[button].exists, "missing editor control \(button)")
         }
-        XCTAssertEqual(app.buttons["消除"].value as? String, "不可用",
-                       "an unbuilt group must say it is unavailable")
+        XCTAssertNotEqual(app.buttons["消除"].value as? String, "不可用",
+                          "消除 is now the entry to the desktop tool panel")
+        XCTAssertNotEqual(app.buttons["马赛克"].value as? String, "不可用",
+                          "马赛克 now opens the pixelate family of the filter library")
         app.buttons["图层"].tap()
         let layerTitle = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '图层 '")).firstMatch
         XCTAssertTrue(layerTitle.waitForExistence(timeout: 5), "layers panel did not open")
@@ -873,8 +875,8 @@ final class PhotoCraftUITests: XCTestCase {
             XCTAssertTrue(app.buttons[tile].exists, "missing light tile \(tile)")
         }
         XCTAssertTrue(app.buttons["细节"].exists)
-        XCTAssertEqual(app.buttons["细节"].value as? String, "不可用",
-                       "an unbuilt category must say it is unavailable")
+        XCTAssertNotEqual(app.buttons["细节"].value as? String, "不可用",
+                       "the 细节 category is built and must be selectable")
         XCTAssertFalse(app.buttons["调色"].exists,
                        "the tool rail must fold while an edit is open")
         app.buttons["色彩"].tap()
@@ -1170,6 +1172,248 @@ final class PhotoCraftUITests: XCTestCase {
         app.buttons["关闭相机"].tap()
         XCTAssertTrue(app.buttons["navigation.library"].waitForExistence(timeout: 5))
         print("LIBRARY ACCESSIBILITY:\n\(app.debugDescription)")
+    }
+
+    /// 调色 › 细节 exposes the desktop adjustment layers. 反相 is a one-shot:
+    /// one tap creates one real adjustment layer and one Undo removes it.
+    func testDetailInvertCreatesOneUndoableLayer() throws {
+        let app = launch("adjust-photo")
+        XCTAssertTrue(app.buttons["细节"].waitForExistence(timeout: 20))
+        app.buttons["细节"].tap()
+        XCTAssertTrue(app.buttons["detail.kind.invert"].waitForExistence(timeout: 5),
+                      "细节 must list the desktop adjustments")
+        for id in ["threshold", "posterize", "blackWhite", "selectiveColor",
+                   "channelMixer", "photoFilter", "gradientMap", "colorLookup",
+                   "levels", "curves"] {
+            XCTAssertTrue(app.buttons["detail.kind.\(id)"].exists,
+                          "missing 细节 adjustment \(id)")
+        }
+        app.buttons["detail.apply.invert"].tap()
+        let status = app.staticTexts["detail.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("反相 · 图层"),
+                      "invert must create a real adjustment layer: \(status.label)")
+        app.buttons["完成调整"].tap()
+        app.buttons["撤销"].tap()
+        app.buttons["图层"].tap()
+        XCTAssertFalse(app.staticTexts["反相"].exists,
+                       "one Undo must remove the invert adjustment layer")
+    }
+
+    /// The 细节 group's single-value layers keep the one-drag/one-history rule:
+    /// 阈值 creates its layer on the first tick, not on opening the panel.
+    func testDetailThresholdDragIsOneUndoableLayer() throws {
+        let app = launch("adjust-photo")
+        XCTAssertTrue(app.buttons["细节"].waitForExistence(timeout: 20))
+        app.buttons["细节"].tap()
+        app.buttons["detail.kind.threshold"].tap()
+        let slider = app.sliders["detail.slider.level"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 5), "阈值 slider missing")
+        slider.adjust(toNormalizedSliderPosition: 0.7)
+        sleep(1)
+        let status = app.staticTexts["detail.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("阈值 · 图层"),
+                      "阈值 drag must create an adjustment layer: \(status.label)")
+        app.buttons["完成调整"].tap()
+        app.buttons["撤销"].tap()
+        app.buttons["图层"].tap()
+        XCTAssertFalse(app.staticTexts["阈值"].exists,
+                       "one Undo must remove the 阈值 adjustment layer")
+    }
+
+    /// The multi-channel and preset shapes of 细节 also create real layers:
+    /// 黑白's channel slider and 照片滤镜's preset tile each build one layer.
+    func testDetailChannelsAndPresetsCreateLayers() throws {
+        let app = launch("adjust-photo")
+        XCTAssertTrue(app.buttons["细节"].waitForExistence(timeout: 20))
+        app.buttons["细节"].tap()
+
+        // Multi-channel: 黑白 has six hue sliders; a drag creates one layer.
+        app.buttons["detail.kind.blackWhite"].tap()
+        let red = app.sliders["detail.slider.reds"]
+        XCTAssertTrue(red.waitForExistence(timeout: 5), "黑白 red slider missing")
+        XCTAssertEqual(app.sliders.count, 6, "黑白 must expose all six hue channels")
+        red.adjust(toNormalizedSliderPosition: 0.8)
+        sleep(1)
+        let status = app.staticTexts["detail.status"]
+        XCTAssertTrue(status.label.contains("黑白 · 图层"),
+                      "黑白 drag must create a layer: \(status.label)")
+
+        // Preset: 照片滤镜's warm tile creates another real layer.
+        app.buttons["detail.kind.photoFilter"].tap()
+        XCTAssertTrue(app.buttons["detail.preset.暖色"].waitForExistence(timeout: 5),
+                      "照片滤镜 presets missing")
+        app.buttons["detail.preset.暖色"].tap()
+        XCTAssertTrue(status.label.contains("照片滤镜 · 图层"),
+                      "照片滤镜 preset must create a layer: \(status.label)")
+    }
+
+    // MARK: - Desktop tools (smart filters / corrections / content-aware / perspective)
+
+    /// The greyed-out 消除 group is now the entry to the desktop tool panel,
+    /// whose foot offers four second-level tabs. Corrections are one-shot.
+    func testDesktopToolTabsAndCorrection() throws {
+        let app = launch("studio")
+        XCTAssertTrue(app.buttons["消除"].waitForExistence(timeout: 20))
+        app.buttons["消除"].tap()
+        XCTAssertTrue(app.buttons["滤镜库"].waitForExistence(timeout: 5),
+                      "desktop tool tabs did not appear")
+        for tab in ["滤镜库", "校正", "自动", "透视"] {
+            XCTAssertTrue(app.buttons[tab].exists, "missing desktop tab \(tab)")
+        }
+        app.buttons["校正"].tap()
+        XCTAssertTrue(app.buttons["correction.desaturate"].waitForExistence(timeout: 5),
+                      "correction tiles missing")
+        app.buttons["correction.desaturate"].tap()
+        let status = app.staticTexts["desktop.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("去色"),
+                      "去色 must apply: \(status.label)")
+    }
+
+    /// The 校正 tab also carries the three one-shot corrections from 4.5.
+    /// Each tile must apply its documented preset and report success.
+    func testCorrectionTilesApplyShadowsReplaceAndMatch() throws {
+        let app = launch("studio")
+        XCTAssertTrue(app.buttons["消除"].waitForExistence(timeout: 20))
+        app.buttons["消除"].tap()
+        app.buttons["校正"].tap()
+        let status = app.staticTexts["desktop.status"]
+        for (id, title) in [
+            ("correction.shadowsHighlights", "阴影高光"),
+            ("correction.replaceColor", "替换颜色"),
+            ("correction.matchColor", "匹配颜色"),
+        ] {
+            let tile = app.buttons[id]
+            XCTAssertTrue(tile.waitForExistence(timeout: 5), "missing correction tile \(id)")
+            tile.tap()
+            XCTAssertTrue(status.waitForExistence(timeout: 5))
+            XCTAssertTrue(status.label.contains(title),
+                          "\(id) must apply: \(status.label)")
+        }
+    }
+
+    /// A smart filter converts the pixel layer once, adds a real filter, and
+    /// then edits params in place (setParams) without stacking.
+    func testSmartFilterLibraryCreatesAndEdits() throws {
+        let app = launch("studio")
+        XCTAssertTrue(app.buttons["消除"].waitForExistence(timeout: 20))
+        app.buttons["消除"].tap()
+        app.buttons["滤镜库"].tap()
+        XCTAssertTrue(app.buttons["高斯模糊"].waitForExistence(timeout: 5),
+                      "smart filter library missing")
+        app.buttons["高斯模糊"].tap()
+        let status = app.staticTexts["desktop.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("高斯模糊") && status.label.contains("可再编辑"),
+                      "gaussian blur must become an editable smart filter: \(status.label)")
+        // Editing the same filter's slider uses setParams and keeps one filter.
+        let radius = app.sliders["filter.slider.radius"]
+        XCTAssertTrue(radius.waitForExistence(timeout: 5), "gaussian radius slider missing")
+        radius.adjust(toNormalizedSliderPosition: 0.6)
+        sleep(1)
+        XCTAssertTrue(status.label.contains("可再编辑"),
+                      "editing params must keep the filter editable: \(status.label)")
+    }
+
+    /// Content-Aware Fill is gated on a selection: without one the tile is
+    /// disabled and says why; after drawing a rect it runs in one step.
+    func testContentAwareNeedsSelection() throws {
+        let app = launch("studio")
+        app.buttons["消除"].tap()
+        XCTAssertTrue(app.buttons["contentAware.apply"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["contentAware.apply"].value as? String, "不可用",
+                       "content-aware must be gated without a selection")
+        // Draw a selection, then come back to 消除.
+        app.buttons["关闭"].tap()
+        app.buttons["选区"].tap()
+        XCTAssertTrue(app.buttons["矩形"].waitForExistence(timeout: 5))
+        app.buttons["矩形"].tap()
+        let canvas = app.images["editor.canvas"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 5))
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.25))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.60, dy: 0.45))
+        start.press(forDuration: 0.15, thenDragTo: end)
+        XCTAssertTrue(app.buttons["保留选区"].waitForExistence(timeout: 10))
+        app.buttons["保留选区"].tap()
+        app.buttons["消除"].tap()
+        XCTAssertNotEqual(app.buttons["contentAware.apply"].value as? String, "不可用",
+                          "content-aware must be enabled with a selection")
+        app.buttons["contentAware.apply"].tap()
+        let status = app.staticTexts["desktop.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("消除"),
+                      "content-aware must report its result: \(status.label)")
+    }
+
+    /// Perspective crop uses a centred quad and produces a rectified document.
+    func testPerspectiveCropApplies() throws {
+        let app = launch("studio")
+        app.buttons["消除"].tap()
+        app.buttons["透视"].tap()
+        XCTAssertTrue(app.buttons["perspective.apply"].waitForExistence(timeout: 5),
+                      "perspective tiles missing")
+        app.buttons["perspective.apply"].tap()
+        let status = app.staticTexts["desktop.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("透视"),
+                      "perspective crop must report its result: \(status.label)")
+    }
+
+    /// The library now spans all 31 built-in filters in families. Switching a
+    /// family must expose its filters, and enum params must render as option
+    /// tiles (not fake sliders) and still create an editable filter.
+    func testFilterFamiliesAndEnumParams() throws {
+        let app = launch("studio")
+        app.buttons["消除"].tap()
+        app.buttons["滤镜库"].tap()
+        XCTAssertTrue(app.buttons["高斯模糊"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["filter.family.distort"].exists,
+                      "family strip must expose 扭曲")
+        app.buttons["filter.family.distort"].tap()
+        XCTAssertTrue(app.buttons["极坐标"].waitForExistence(timeout: 5),
+                      "扭曲 family must expose 极坐标")
+        app.buttons["极坐标"].tap()
+        // Enum param renders as option tiles with a stable identifier.
+        XCTAssertTrue(app.buttons["filter.option.mode.0"].waitForExistence(timeout: 5),
+                      "polar coordinates mode must render as option tiles")
+        let status = app.staticTexts["desktop.status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("极坐标") && status.label.contains("可再编辑"),
+                      "enum-parameter filter must still create an editable filter: \(status.label)")
+        app.buttons["filter.option.mode.1"].tap()
+        sleep(1)
+        XCTAssertTrue(status.label.contains("可再编辑"),
+                      "changing an enum option must keep it editable: \(status.label)")
+    }
+
+    /// The 马赛克 top-level tool is no longer greyed out: it opens the filter
+    /// library already focused on the pixelate family.
+    func testMosaicToolOpensPixelateFamily() throws {
+        let app = launch("studio")
+        let mosaic = app.buttons["马赛克"]
+        XCTAssertTrue(mosaic.waitForExistence(timeout: 20))
+        // On a narrow phone the tool rail scrolls horizontally; bring 马赛克
+        // into view before tapping it. Do not use isHittable: an off-screen
+        // element has no activation point and querying it throws.
+        let screenWidth = app.windows.element(boundBy: 0).frame.width
+        if mosaic.frame.origin.x > screenWidth - 30 {
+            // Swipe inside the dock itself (its row is at y≈639 on SE), not on
+            // the canvas where the app-wide swipe would land.
+            let dock = app.windows.element(boundBy: 0)
+            let from = dock.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.96))
+            let to = dock.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.96))
+            from.press(forDuration: 0.1, thenDragTo: to)
+        }
+        mosaic.tap()
+        XCTAssertTrue(app.buttons["马赛克"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["filter.family.pixelate"].exists,
+                      "马赛克 must open the filter library")
+        // 马赛克 is the only pixelate filter and is shown by default.
+        XCTAssertTrue(app.buttons["马赛克"].exists)
+        XCTAssertTrue(app.buttons["filter.slider.cellSize"].waitForExistence(timeout: 5),
+                      "mosaic cell-size slider must be present")
     }
 
 }
