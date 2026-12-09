@@ -6,7 +6,9 @@
 #                                                    Developer ID signed with the hardened runtime,
 #                                                    timestamped and notarized
 #
-# Usage: packaging/macos/verify.sh [--arch universal|aarch64|x86_64]
+# Usage: packaging/macos/verify.sh [--arch aarch64|x86_64|universal]
+#
+# --arch defaults to aarch64, matching package.sh; pass the arch the artifacts were built for.
 #
 # With a real signing identity and notarization credentials in the environment (the same
 # MACOS_SIGN_IDENTITY / APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID that package.sh uses), every
@@ -22,11 +24,11 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 
-ARCH=universal
+ARCH=aarch64
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --arch) ARCH="$2"; shift 2 ;;
-    -h | --help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
