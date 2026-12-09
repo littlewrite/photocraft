@@ -99,6 +99,8 @@ mod smart_svg_ui;
 #[cfg(target_arch = "wasm32")]
 #[path = "smart_svg_ui/browser.rs"]
 mod smart_svg_ui;
+#[cfg(target_os = "macos")]
+mod sony_camera;
 mod text;
 mod tools;
 
@@ -316,6 +318,8 @@ pub use tools::vector_ui;
 type InfoSampleKey = (DocId, i32, i32, u64, u32, u32);
 
 pub struct PhotocraftApp {
+    #[cfg(target_os = "macos")]
+    sony_camera: sony_camera::Panel,
     pub session: Session,
     pub ui: UiState,
     pub services: Services,

@@ -450,6 +450,12 @@ pub(crate) fn invoke_unguarded(app: &mut PhotocraftApp, ctx: &egui::Context, id:
             Ok(Value::Null)
         }
         "help.about" => Ok(dialog_reply(crate::credits::open_about(app, Default::default()))),
+        #[cfg(target_os = "macos")]
+        "file.sonyCamera" => {
+            app.sony_camera.open(ctx);
+            app.ui.chrome.reveal_home(app.session.documents().len());
+            Ok(Value::Null)
+        }
         "help.systemInfo" => {
             let dialog = crate::credits::open_system_info(app);
             Ok(json!({"dialog": dialog.value().to_string(), "info": crate::gpu_status::system_info_json(app)}))

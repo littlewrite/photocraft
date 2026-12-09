@@ -7114,6 +7114,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "photocraft-tether"
+version = "0.1.0"
+
+[[package]]
 name = "photocraft-text"
 version = "0.23.1"
 dependencies = [
@@ -7149,6 +7153,7 @@ dependencies = [
  "egui",
  "egui_extras",
  "egui_kittest",
+ "image",
  "log",
  "photocraft-algo",
  "photocraft-color",
@@ -7164,6 +7169,7 @@ dependencies = [
  "photocraft-raster",
  "photocraft-raw",
  "photocraft-testkit",
+ "photocraft-tether",
  "photocraft-text",
  "photocraft-vector",
  "rayon",
@@ -7175,6 +7181,7 @@ dependencies = [
  "sys-locale",
  "tempfile",
  "toml",
+ "uuid",
  "web-time",
  "winsafe",
  "x11rb",

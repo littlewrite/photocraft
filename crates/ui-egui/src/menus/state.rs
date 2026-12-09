@@ -112,6 +112,8 @@ pub fn is_enabled(app: &PhotocraftApp, id: &str) -> bool {
         return e;
     }
     match id {
+        #[cfg(target_os = "macos")]
+        "file.sonyCamera" => true,
         "window.panel.activate" | "window.panel.layout" | "ui.dock" => true,
         "window.panel.group"
         | "window.panel.move"

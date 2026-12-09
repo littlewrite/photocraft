@@ -6,6 +6,8 @@
 <dict>
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>PhotoCraft connects to your camera over Wi-Fi to read camera settings and previews.</string>
   <!-- UI translations are embedded in Rust; declare them for AppKit's system dialogs.
        Keep in sync with LANGUAGES in crates/ui-egui/src/i18n/mod.rs. -->
   <key>CFBundleLocalizations</key>

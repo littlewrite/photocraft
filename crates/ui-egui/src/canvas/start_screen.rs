@@ -18,6 +18,11 @@ const HOME_CARD_ZOOM: f32 = 1.65;
 /// The Home screen in the document area. The recent list is empty on the web, which has no paths to reopen, and with
 /// Show Home Recent Files off.
 pub(super) fn start_screen(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    #[cfg(target_os = "macos")]
+    if app.sony_camera.visible {
+        camera_screen(app, ui);
+        return;
+    }
     let ctx = ui.ctx().clone();
     let show_recent = !cfg!(target_arch = "wasm32") && app.session.prefs().interface.show_home_recent_files;
     let recent = if show_recent { crate::home_recent_ui::recent_files(app, HOME_RECENT) } else { Vec::new() };
@@ -67,13 +72,31 @@ fn reveal(app: &mut PhotocraftApp, path: &std::path::Path) {
     let _ = (app, path);
 }
 
-/// The navigation of the Home rail: Home (the page shown, so selected), which leaves Home for the open documents, then
-/// Learn.
-fn links() -> [StartLink; 2] {
-    [
-        StartLink::command(tl!("Home"), Some(IconId::new("home")), "window.home").selected(true),
+/// The Home rail exposes learning resources and native task destinations.
+fn links() -> Vec<StartLink> {
+    navigation_links(false)
+}
+
+fn navigation_links(camera: bool) -> Vec<StartLink> {
+    let links = vec![
+        StartLink::command(tl!("Home"), Some(IconId::new("home")), "window.home").selected(!camera),
         StartLink::url(tl!("Learn"), Some(IconId::new("sparkles")), crate::links::TUTORIALS),
-    ]
+    ];
+    #[cfg(target_os = "macos")]
+    let links = {
+        let mut links = links;
+        links.push(StartLink::command(tl!("Camera"), Some(IconId::new("camera")), "file.sonyCamera").selected(camera));
+        links
+    };
+    links
+}
+
+#[cfg(target_os = "macos")]
+fn camera_screen(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
+    let tokens = app.ui.theme.tokens();
+    if app.sony_camera.workspace(ui, &tokens) {
+        toggle_home(app);
+    }
 }
 
 /// The community pages, at the bottom of the Home rail.
@@ -91,6 +114,12 @@ fn footer_links() -> [StartLink; 3] {
 /// Home rail link stays on Home.
 pub(crate) fn toggle_home(app: &mut PhotocraftApp) {
     let documents = app.session.documents().len();
+    #[cfg(target_os = "macos")]
+    if app.sony_camera.visible {
+        app.sony_camera.visible = false;
+        app.ui.chrome.reveal_home(documents);
+        return;
+    }
     if documents == 0 {
         app.ui.chrome.reveal_home(0);
         return;

@@ -189,6 +189,8 @@ impl PhotocraftApp {
             raw: None,
             raw_reply: None,
             raw_shelf: Vec::new(),
+            #[cfg(target_os = "macos")]
+            sony_camera: Default::default(),
             raw_redevelop: Vec::new(),
             wide_angle: None,
             color_picker_live: Vec::new(),
@@ -328,6 +330,11 @@ impl eframe::App for PhotocraftApp {
         } else if let Some(error) = photocraft_raster::spill::last_error() {
             self.ui.status = error;
             self.ui.status_error = true;
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let foreground = self.sony_camera.visible && self.home_screen_up();
+            self.sony_camera.update(ui.ctx(), foreground);
         }
         self.ui_frame(ui, frame);
     }
