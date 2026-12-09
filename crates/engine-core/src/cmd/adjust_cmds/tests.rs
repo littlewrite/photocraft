@@ -1289,3 +1289,122 @@ fn black_white_auto_reads_the_whole_input() {
     let id = s.execute("layer.newAdjustmentLayer.blackWhite", json!({})).unwrap()["layer"].as_u64().unwrap();
     assert!(s.execute("image.adjustments.blackWhite.auto", json!({"layer": id})).is_err());
 }
+
+/// The mobile 调色 › 细节 panel sends these exact parameter sets from
+/// `DetailAdjustPanel.swift`. Guard that every preset it offers is accepted by
+/// the engine: a typo in a preset id or a curve's point array would otherwise
+/// create no layer, which the panel would report but no Rust test would catch.
+#[test]
+fn mobile_detail_adjustment_presets_are_accepted() {
+    crate::install().unwrap();
+    let presets: &[(&str, serde_json::Value)] = &[
+        ("invert", json!({})),
+        ("threshold", json!({"level": 128})),
+        ("posterize", json!({"levels": 4})),
+        ("blackWhite", json!({"reds": 40, "yellows": 60, "greens": 40, "cyans": 60, "blues": 20, "magentas": 80})),
+        ("selectiveColor", json!({"colors": "reds", "cyan": 0, "magenta": 0, "yellow": 0, "black": 0})),
+        ("channelMixer", json!({"gray": [100, 0, 0, 0], "monochrome": true})),
+        ("photoFilter", json!({"filter": "warming85", "density": 25})),
+        ("photoFilter", json!({"filter": "cooling80", "density": 25})),
+        ("photoFilter", json!({"filter": "sepia", "density": 30})),
+        ("gradientMap", json!({"stops": [[0, "#000000"], [1, "#ffffff"]]})),
+        ("gradientMap", json!({"stops": [[0, "#2b1a0e"], [1, "#e8c896"]]})),
+        ("colorLookup", json!({"lut": "none"})),
+        ("colorLookup", json!({"lut": "warm"})),
+        ("colorLookup", json!({"lut": "cool"})),
+        ("colorLookup", json!({"lut": "tealOrange"})),
+        ("levels", json!({"gamma": 1.4})),
+        ("levels", json!({"inBlack": 30, "inWhite": 225})),
+        ("curves", json!({"points": [[0, 0], [64, 48], [192, 208], [255, 255]]})),
+        ("curves", json!({"points": [[0, 0], [128, 176], [255, 255]]})),
+    ];
+    for (kind, params) in presets {
+        let mut s = crate::session();
+        s.execute("file.new", json!({"width": 48, "height": 32})).unwrap();
+        let cmd = format!("layer.newAdjustmentLayer.{kind}");
+        let reply = s.execute(&cmd, params.clone())
+            .unwrap_or_else(|e| panic!("{cmd} {params}: {e}"));
+        let layer = reply["layer"].as_u64().expect("{cmd} {params} created no layer: {reply}");
+        // A second tap on the same preset goes through layer.setAdjustment;
+        // it must accept the identical parameter set plus the layer id.
+        let mut update = params.clone();
+        update["layer"] = json!(layer);
+        s.execute("layer.setAdjustment", update)
+            .unwrap_or_else(|e| panic!("layer.setAdjustment {cmd} {params}: {e}"));
+    }
+}
+
+/// The mobile editor's 桌面功能 panels send these commands. Guard that every
+/// preset they offer is accepted by the engine: a bad filter id, a malformed
+/// perspective quad or an unsupported correction would otherwise do nothing,
+/// which the UI can report but no Rust test would catch.
+#[test]
+fn mobile_desktop_tools_commands_are_accepted() {
+    crate::install().unwrap();
+
+    // 1. Simple one-shot corrections (image.adjustments.*, no layer model).
+    for cmd in ["image.adjustments.desaturate", "image.adjustments.equalize"] {
+        let mut s = crate::session();
+        s.execute("file.new", json!({"width": 48, "height": 32})).unwrap();
+        s.execute(cmd, json!({})).unwrap_or_else(|e| panic!("{cmd}: {e}"));
+    }
+
+    // 2. Smart-filter framework: convert a pixel layer, add a filter, then
+    //    change its params without stacking (setParams must re-render in place).
+    for (cmd, params) in [
+        ("filter.blur.gaussianBlur", json!({"radius": 4.0})),
+        ("filter.sharpen.unsharpMask", json!({"amount": 50, "radius": 1.0, "threshold": 0})),
+        ("filter.pixelate.mosaic", json!({"cellSize": 12})),
+        ("filter.distort.twirl", json!({"angle": 40})),
+        ("filter.stylize.findEdges", json!({})),
+    ] {
+        let mut s = crate::session();
+        s.execute("file.new", json!({"width": 48, "height": 32})).unwrap();
+        s.execute("filter.convertForSmartFilters", json!({})).unwrap();
+        s.execute(cmd, params.clone()).unwrap_or_else(|e| panic!("{cmd} {params}: {e}"));
+        s.execute("layer.smartFilter.setParams", json!({"index": 0, "params": params}))
+            .unwrap_or_else(|e| panic!("setParams {cmd}: {e}"));
+    }
+
+    // 3. Content-Aware Fill needs a selection, then a single one-shot command.
+    {
+        let mut s = crate::session();
+        s.execute("file.new", json!({"width": 48, "height": 32})).unwrap();
+        s.execute("select.rect", json!({"x": 8, "y": 8, "width": 16, "height": 16})).unwrap();
+        s.execute("edit.contentAwareFill", json!({"sampling": "auto", "output": "new"}))
+            .unwrap_or_else(|e| panic!("contentAwareFill: {e}"));
+    }
+
+    // 4. Perspective crop: four document-space corners -> a rectified document.
+    {
+        let mut s = crate::session();
+        s.execute("file.new", json!({"width": 100, "height": 80})).unwrap();
+        let corners = json!([[10, 8], [92, 12], [88, 72], [12, 68]]);
+        s.execute("image.perspectiveCrop", json!({"corners": corners, "width": 160, "height": 120}))
+            .unwrap_or_else(|e| panic!("perspectiveCrop: {e}"));
+    }
+}
+
+/// The mobile 调色 › 一次性校正 panel (4.5) sends these exact parameter sets
+/// from `DesktopToolPanel.swift`. Guard that each is accepted on an ordinary
+/// 8-bit RGB document, makes a visible change, and is one undo step — a bad
+/// param typo would otherwise leave the tile reporting success with no effect.
+#[test]
+fn mobile_one_shot_corrections_are_accepted() {
+    crate::install().unwrap();
+    let cases: [(&str, serde_json::Value); 3] = [
+        ("image.adjustments.shadowsHighlights", json!({"shadowAmount": 80, "blackClip": 0, "whiteClip": 0})),
+        ("image.adjustments.replaceColor", json!({"color": "#4d66cc", "fuzziness": 200, "hue": 90, "saturation": 30})),
+        ("image.adjustments.matchColor", json!({"neutralize": true, "intensity": 50})),
+    ];
+    for (cmd, params) in cases {
+        let mut s = session(8, "rgb");
+        let before = rgba(&s, 3, 3);
+        let steps = s.active().unwrap().history.past_len();
+        s.execute(cmd, params.clone()).unwrap_or_else(|e| panic!("{cmd} {params}: {e}"));
+        assert!(changed(before, rgba(&s, 3, 3)) > 1e-3, "{cmd} {params}: no visible change");
+        assert_eq!(s.active().unwrap().history.past_len(), steps + 1, "{cmd}: one undo step");
+        s.execute("edit.undo", json!({})).unwrap();
+        assert!(changed(before, rgba(&s, 3, 3)) < 1e-6, "{cmd}: undo");
+    }
+}

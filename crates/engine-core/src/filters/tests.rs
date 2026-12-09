@@ -617,3 +617,85 @@ fn filter_diagnostics_native_nonfinite_samples() {
         .map_err(filter_error);
     assert!(matches!(result, Err(EngineError::Cancelled)));
 }
+
+/// The mobile 桌面工具 › 滤镜库 panel adds one smart filter, edits its params
+/// in place with setParams, and swaps the filter kind with delete+add. Guard
+/// that the stack never grows: a stacking bug would blur/mosaic repeatedly and
+/// the panel's "可再编辑" promise would be false.
+#[test]
+fn mobile_smart_filter_panel_keeps_one_editable_filter() {
+    use photocraft_doc::LayerContent;
+    let mut s = crate::session();
+    s.execute("file.new", json!({"width": 48, "height": 32, "background": "#3366cc"})).unwrap();
+    s.execute("filter.convertForSmartFilters", json!({})).unwrap();
+    s.execute("filter.blur.gaussianBlur", json!({"radius": 4.0})).unwrap();
+    let stack = |s: &Session| {
+        let d = s.active().unwrap();
+        let LayerContent::Smart(sm) = &d.doc.layer(d.active_layer.unwrap()).unwrap().content else { panic!("not smart") };
+        sm.smart_filters.iter().map(|f| f.command.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(stack(&s), ["filter.blur.gaussianBlur"]);
+
+    // Same kind, changed params: setParams edits in place, stack stays at one.
+    s.execute("layer.smartFilter.setParams", json!({"index": 0, "params": {"radius": 12.0}}))
+        .unwrap();
+    assert_eq!(stack(&s), ["filter.blur.gaussianBlur"]);
+    let d = s.active().unwrap();
+    let LayerContent::Smart(sm) = &d.doc.layer(d.active_layer.unwrap()).unwrap().content else { panic!() };
+    assert_eq!(sm.smart_filters[0].params["radius"], json!(12.0));
+
+    // Different kind: delete then add swaps the single filter.
+    s.execute("layer.smartFilter.delete", json!({"index": 0})).unwrap();
+    s.execute("filter.pixelate.mosaic", json!({"cellSize": 8})).unwrap();
+    assert_eq!(stack(&s), ["filter.pixelate.mosaic"]);
+}
+
+/// The mobile filter library will offer every built-in `filter.*` as a smart
+/// filter. Guard that all of them can be added to a smart object and have their
+/// params re-applied with setParams: a filter that only works destructively, or
+/// one whose default enum value the engine rejects, would silently do nothing
+/// in the panel.
+#[test]
+fn mobile_all_builtin_filters_work_as_smart_filters() {
+    let all: &[(&str, serde_json::Value)] = &[
+        ("filter.blur.gaussianBlur", json!({"radius": 4.0})),
+        ("filter.blur.average", json!({})),
+        ("filter.blur.blur", json!({})),
+        ("filter.blur.blurMore", json!({})),
+        ("filter.blur.boxBlur", json!({"radius": 4})),
+        ("filter.blur.motionBlur", json!({"angle": 20, "distance": 10})),
+        ("filter.blur.radialBlur", json!({"amount": 10, "method": "spin", "quality": "good", "centerX": 0.5, "centerY": 0.5})),
+        ("filter.blur.surfaceBlur", json!({"radius": 5, "threshold": 15})),
+        ("filter.sharpen.sharpen", json!({})),
+        ("filter.sharpen.sharpenMore", json!({})),
+        ("filter.sharpen.sharpenEdges", json!({})),
+        ("filter.sharpen.unsharpMask", json!({"amount": 50, "radius": 1.0, "threshold": 0})),
+        ("filter.sharpen.smartSharpen", json!({"amount": 100, "radius": 1.0, "reduceNoise": 10})),
+        ("filter.noise.despeckle", json!({})),
+        ("filter.noise.addNoise", json!({"amount": 12.5, "distribution": "uniform", "monochromatic": false, "seed": 0})),
+        ("filter.noise.median", json!({"radius": 2})),
+        ("filter.noise.dustAndScratches", json!({"radius": 2, "threshold": 10})),
+        ("filter.pixelate.mosaic", json!({"cellSize": 12})),
+        ("filter.stylize.emboss", json!({"angle": 135, "height": 3, "amount": 100})),
+        ("filter.stylize.findEdges", json!({})),
+        ("filter.stylize.solarize", json!({})),
+        ("filter.distort.twirl", json!({"angle": 40})),
+        ("filter.distort.pinch", json!({"amount": 50})),
+        ("filter.distort.spherize", json!({"amount": 50, "mode": "normal"})),
+        ("filter.distort.wave", json!({"generators": 3, "wavelengthMin": 10, "wavelengthMax": 80, "amplitudeMin": 5, "amplitudeMax": 20, "type": "sine", "undefinedAreas": "wrap", "seed": 0})),
+        ("filter.distort.ripple", json!({"amount": 50, "size": "medium"})),
+        ("filter.distort.polarCoordinates", json!({"mode": "rectangularToPolar"})),
+        ("filter.other.highPass", json!({"radius": 10.0})),
+        ("filter.other.minimum", json!({"radius": 2.0, "preserve": "squareness"})),
+        ("filter.other.maximum", json!({"radius": 2.0, "preserve": "squareness"})),
+        ("filter.other.offset", json!({"horizontal": 4, "vertical": 4, "undefinedAreas": "wrap"})),
+    ];
+    for (cmd, params) in all {
+        let mut s = crate::session();
+        s.execute("file.new", json!({"width": 48, "height": 32, "background": "#3366cc"})).unwrap();
+        s.execute("filter.convertForSmartFilters", json!({})).unwrap();
+        s.execute(cmd, params.clone()).unwrap_or_else(|e| panic!("{cmd} {params}: {e}"));
+        s.execute("layer.smartFilter.setParams", json!({"index": 0, "params": params}))
+            .unwrap_or_else(|e| panic!("setParams {cmd} {params}: {e}"));
+    }
+}
