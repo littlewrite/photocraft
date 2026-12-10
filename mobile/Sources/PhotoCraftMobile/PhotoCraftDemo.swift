@@ -1761,6 +1761,7 @@ struct PhotoCraftDemoView: View {
                 run: { command, params in adjustCommand(command, params) },
                 close: { selectInspector(nil) },
                 hasSelection: selectionActive,
+                activeLayerKind: layers.first(where: { $0.active })?.kind ?? "",
                 documentSize: canvas.documentSize,
                 focusFamily: desktopFocusFamily)
                 .id("desktop-\(desktopTool.rawValue)-\(desktopFocusFamily ?? "")"))

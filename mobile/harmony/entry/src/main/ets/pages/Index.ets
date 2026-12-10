@@ -879,6 +879,12 @@ struct Index {
     }.width('100%')
   }
 
+  private pixelCommandsEnabled(): boolean {
+    const active = this.layers.find((layer: Layer) => layer.active);
+    const kind = (active?.kind ?? '').toLowerCase();
+    return kind === 'raster' || kind === 'pixel';
+  }
+
   @Builder
   private RemoveBody() {
     Column({ space: 8 }) {
@@ -886,7 +892,7 @@ struct Index {
         .width('100%').height(42).borderRadius(8)
         .backgroundColor(this.hasSelection ? ACCENT : CONTROL_BG)
         .fontColor(this.hasSelection ? Color.White : SECONDARY).fontSize(13)
-        .enabled(this.hasSelection)
+        .enabled(this.hasSelection && this.pixelCommandsEnabled())
         .onClick(() => { this.applyContentAware(); })
       if (this.status) { Text(this.status).fontColor('#FF9E8C').fontSize(11.5) }
     }.width('100%')

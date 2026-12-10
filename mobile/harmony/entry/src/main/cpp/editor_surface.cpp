@@ -1,6 +1,7 @@
 #include <ace/xcomponent/native_interface_xcomponent.h>
 #include <hilog/log.h>
 #include <napi/native_api.h>
+#include <cstdint>
 #include <string>
 
 #include "photocraft_mobile.h"
@@ -8,12 +9,25 @@
 // Defined in harmony_app_host.cpp: adds the CrossSwift host exports to this
 // module. Two N-API modules named "entry" cannot both answer an import.
 void RegisterHarmonyAppHostApi(napi_env env, napi_value exports);
+// Queries from harmony_app_host.cpp (same libentry.so).
+extern "C" bool HarmonyAppHostMounted();
+extern "C" double HarmonyAppHostPixelScale();
+extern "C" std::int32_t photocraftHarmonySurfaceToken();
+// CrossSwift's HarmonySurfaceCompat.swift C ABI.
+extern "C" void harmonySurfaceDidCreate(std::int32_t token, std::uint64_t rawWindow,
+                                        double widthPoints, double heightPoints, double scale);
+extern "C" void harmonySurfaceDidChange(std::int32_t token, double widthPoints,
+                                        double heightPoints, double scale);
+extern "C" void harmonySurfaceWillDestroy(std::int32_t token);
 
 namespace {
 constexpr unsigned int kLogDomain = 0x0f00;
 constexpr char kLogTag[] = "PhotoCraftEditor";
 // ArkUI surface callbacks and NAPI commands share the UI/session thread.
 bool attached = false;
+/// True while the shared SwiftUI tree owns this XComponent's window. The C++
+/// engine attach path is used only by the legacy ArkUI page.
+bool swiftOwned = false;
 bool sessionCreated = false;
 uint64_t surfaceWidth = 0;
 uint64_t surfaceHeight = 0;
@@ -22,8 +36,35 @@ void Attach(OH_NativeXComponent* component, void* window) {
     uint64_t width = 0;
     uint64_t height = 0;
     if (OH_NativeXComponent_GetXComponentSize(component, window, &width, &height) != 0 ||
-        width == 0 || height == 0 || (attached && width == surfaceWidth && height == surfaceHeight)) {
+        width == 0 || height == 0 ||
+        ((attached || swiftOwned) && width == surfaceWidth && height == surfaceHeight)) {
         return;
+    }
+    // The SwiftUI-hosted page has an app callback: its surface delegate owns
+    // the engine session, so hand it the window instead of attaching here.
+    // Without this, CanvasController never sees a create/resize and its
+    // attach/present state drifts from the engine's.
+    if (HarmonyAppHostMounted()) {
+        const std::int32_t token = photocraftHarmonySurfaceToken();
+        const double scale = HarmonyAppHostPixelScale();
+        const double pointsW = static_cast<double>(width) / scale;
+        const double pointsH = static_cast<double>(height) / scale;
+        if (token > 0) {
+            if (swiftOwned) {
+                harmonySurfaceDidChange(token, pointsW, pointsH, scale);
+            } else {
+                harmonySurfaceDidCreate(token, reinterpret_cast<std::uint64_t>(window),
+                                        pointsW, pointsH, scale);
+                swiftOwned = true;
+            }
+            surfaceWidth = width;
+            surfaceHeight = height;
+            OH_LOG_Print(LOG_APP, LOG_INFO, kLogDomain, kLogTag,
+                         "canvas %{public}llu×%{public}llu forwarded to Swift surface %{public}d",
+                         static_cast<unsigned long long>(width),
+                         static_cast<unsigned long long>(height), token);
+            return;
+        }
     }
     attached = pc_engine_attach(window, width, height) == 0;
     surfaceWidth = width;
@@ -37,8 +78,15 @@ void Attach(OH_NativeXComponent* component, void* window) {
 }
 
 void Detach(OH_NativeXComponent*, void*) {
+    if (swiftOwned) {
+        const std::int32_t token = photocraftHarmonySurfaceToken();
+        if (token > 0) harmonySurfaceWillDestroy(token);
+        swiftOwned = false;
+    }
     if (attached) pc_engine_detach();
     attached = false;
+    surfaceWidth = 0;
+    surfaceHeight = 0;
 }
 
 void DispatchTouchEvent(OH_NativeXComponent*, void*) {}

@@ -262,6 +262,11 @@ struct DesktopToolPanel: View {
     var run: (String, String) -> String?
     var close: () -> Void
     var hasSelection: Bool
+    /// `layer.list` kind of the active layer. One-shot pixel commands do not
+    /// apply to a group / text / adjustment layer, so the host passes it in and
+    /// the tiles are disabled rather than reporting a refusal after a tap.
+    /// Defaults to a pixel layer for hosts that have not wired it yet.
+    var activeLayerKind: String = "raster"
     /// Host's document size readout, e.g. "800×600" (× is U+00D7 or U+00D7-like).
     var documentSize: String
     /// When set, start with this family's filters in view (马赛克 → 像素化族).
@@ -293,6 +298,13 @@ struct DesktopToolPanel: View {
         }
         return seed
     }()
+
+    /// The engine calls these "pixel layer"; `layer.list` spells it `raster`.
+    /// Case-insensitive so a host forwarding `Raster` works too.
+    private var pixelCommandsEnabled: Bool {
+        let kind = activeLayerKind.lowercased()
+        return kind == "raster" || kind == "pixel"
+    }
 
     private var currentFilter: SmartFilterKind {
         SmartFilterKind.library.first(where: { $0.id == selectedFilter }) ?? SmartFilterKind.library[0]
@@ -487,25 +499,25 @@ struct DesktopToolPanel: View {
 
     private var correctionBody: some View {
         PanelStrip {
-            PanelTile(title: "去色", symbol: "circle.lefthalf.filled") {
+            PanelTile(title: "去色", symbol: "circle.lefthalf.filled", isEnabled: pixelCommandsEnabled) {
                 applyCorrection("image.adjustments.desaturate", "去色")
             }
             .accessibilityIdentifier("correction.desaturate")
-            PanelTile(title: "均衡", symbol: "chart.bar.fill") {
+            PanelTile(title: "均衡", symbol: "chart.bar.fill", isEnabled: pixelCommandsEnabled) {
                 applyCorrection("image.adjustments.equalize", "均衡")
             }
             .accessibilityIdentifier("correction.equalize")
-            PanelTile(title: "阴影高光", symbol: "sun.min") {
+            PanelTile(title: "阴影高光", symbol: "sun.min", isEnabled: pixelCommandsEnabled) {
                 applyCorrection("image.adjustments.shadowsHighlights", "阴影高光",
                                 "{\"shadowAmount\":80,\"blackClip\":0,\"whiteClip\":0}")
             }
             .accessibilityIdentifier("correction.shadowsHighlights")
-            PanelTile(title: "替换颜色", symbol: "paintbrush.fill") {
+            PanelTile(title: "替换颜色", symbol: "paintbrush.fill", isEnabled: pixelCommandsEnabled) {
                 applyCorrection("image.adjustments.replaceColor", "替换颜色",
                                 "{\"color\":\"#4d66cc\",\"fuzziness\":200,\"hue\":90,\"saturation\":30}")
             }
             .accessibilityIdentifier("correction.replaceColor")
-            PanelTile(title: "匹配颜色", symbol: "arrow.triangle.2.circlepath") {
+            PanelTile(title: "匹配颜色", symbol: "arrow.triangle.2.circlepath", isEnabled: pixelCommandsEnabled) {
                 applyCorrection("image.adjustments.matchColor", "匹配颜色",
                                 "{\"neutralize\":true,\"intensity\":50}")
             }
@@ -524,7 +536,8 @@ struct DesktopToolPanel: View {
 
     private var contentAwareBody: some View {
         PanelStrip {
-            PanelTile(title: "自动消除", symbol: "wand.and.stars", isEnabled: hasSelection) {
+            PanelTile(title: "自动消除", symbol: "wand.and.stars",
+                      isEnabled: hasSelection && pixelCommandsEnabled) {
                 applyContentAware()
             }
             .accessibilityIdentifier("contentAware.apply")
@@ -550,11 +563,11 @@ struct DesktopToolPanel: View {
                            text: "\(Int(perspectiveH))")
                 .accessibilityIdentifier("perspective.height")
             PanelStrip {
-                PanelTile(title: "梯形矫正", symbol: "square.on.square") {
+                PanelTile(title: "梯形矫正", symbol: "square.on.square", isEnabled: pixelCommandsEnabled) {
                     applyPerspective(skew: 0.12)
                 }
                 .accessibilityIdentifier("perspective.apply")
-                PanelTile(title: "强梯形", symbol: "rectangle.badge.xmark") {
+                PanelTile(title: "强梯形", symbol: "rectangle.badge.xmark", isEnabled: pixelCommandsEnabled) {
                     applyPerspective(skew: 0.22)
                 }
                 .accessibilityIdentifier("perspective.apply.strong")

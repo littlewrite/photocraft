@@ -50,6 +50,15 @@ struct AppHost {
 // Files directory the Swift tree keeps its project library in, set once by the
 // ability before the page mounts.
 std::string appDataDir;
+/// Density reported by ArkTS when the SwiftUI tree mounted. The XComponent
+/// callback reports pixels; the Swift surface delegate works in points.
+double g_pixelsPerPoint = 1.0;
+
+// The legacy ArkUI page has no app callback and keeps the C++ engine attach
+// path. The SwiftUI page has one, so its XComponent surface belongs to the
+// shared CanvasController instead.
+extern "C" bool HarmonyAppHostMounted() { return app.callback != nullptr; }
+extern "C" double HarmonyAppHostPixelScale() { return g_pixelsPerPoint; }
 
 void UpdateTree(void* context, const char* json) {
   auto& host = *static_cast<AppHost*>(context);
@@ -118,6 +127,7 @@ napi_value MountResolved(napi_env env, napi_value callback, double width, double
     Unmount(nullptr);
     return nullptr;
   }
+  g_pixelsPerPoint = pixelsPerPoint;
   photocraftHarmonyConfigure(&app, UpdateTree, width, height, pixelsPerPoint);
   const std::int64_t handle = photocraftHarmonyCreate(appDataDir.c_str());
   if (handle == 0) {

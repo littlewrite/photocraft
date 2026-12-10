@@ -60,6 +60,16 @@ public func photocraftHarmonyResize(_ width: Double, _ height: Double) {
     photoCraftRenderer?.resize(to: photoCraftSize)
 }
 
+/// The native XComponent host needs the registry token of the one surface
+/// delegate the shared tree owns (`CanvasController`). It forwards the OS
+/// window to `harmonySurfaceDidCreate` instead of attaching the engine itself,
+/// so SwiftUI and the engine agree on attach/resize/detach.
+@MainActor
+@_cdecl("photocraftHarmonySurfaceToken")
+public func photocraftHarmonySurfaceToken() -> Int32 {
+    Int32(sharedCanvas.token)
+}
+
 /// Forward an ArkUI gesture/text event to the matching SwiftUI semantic node.
 /// Event codes match the one wire format the ArkTS host emits and
 /// `HarmonyBuilder` documents; the probe stub keeps an identical copy so a gate

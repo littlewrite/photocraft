@@ -1267,6 +1267,26 @@ final class PhotoCraftUITests: XCTestCase {
 
     // MARK: - Desktop tools (smart filters / corrections / content-aware / perspective)
 
+    /// One-shot pixel commands are disabled on a group layer instead of
+    /// reporting a refusal after the tap. The studio fixture opens on Scene.
+    func testPixelCommandsDisabledOnGroupLayer() throws {
+        let app = launch("studio")
+        XCTAssertTrue(app.buttons["消除"].waitForExistence(timeout: 20))
+        app.buttons["消除"].tap()
+        XCTAssertTrue(app.buttons["校正"].waitForExistence(timeout: 5))
+        app.buttons["校正"].tap()
+        let desaturate = app.buttons["correction.desaturate"]
+        XCTAssertTrue(desaturate.waitForExistence(timeout: 5))
+        XCTAssertFalse(desaturate.isEnabled,
+                       "Scene is a group: 去色 must be greyed out before any tap")
+        app.buttons["editor.panel.close"].tap()
+        selectBackgroundLayer(app)
+        app.buttons["消除"].tap()
+        app.buttons["校正"].tap()
+        XCTAssertTrue(app.buttons["correction.desaturate"].isEnabled,
+                      "Background is raster: 去色 must be available")
+    }
+
     /// The greyed-out 消除 group is now the entry to the desktop tool panel,
     /// whose foot offers four second-level tabs. Corrections are one-shot.
     func testDesktopToolTabsAndCorrection() throws {
