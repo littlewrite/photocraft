@@ -348,9 +348,23 @@ struct Index {
 
   private exec(command: string, params: string, keepFrame: boolean = false): Reply {
     const reply = JSON.parse(native.execute(command, params, keepFrame)) as Reply;
-    if (!reply.ok) this.status = reply.error ?? '无法应用这次修改';
+    if (!reply.ok) this.status = this.humanError(reply.error);
     else this.status = '';
     return reply;
+  }
+
+  // The engine's refusal carries a `command \`id\` is not available right now: `
+  // wrapper written for automation. The panel shows the reason only.
+  private humanError(error?: string): string {
+    if (!error) return '无法应用这次修改';
+    const marker = 'is not available right now: ';
+    const at = error.indexOf(marker);
+    const text = at >= 0 ? error.slice(at + marker.length) : error;
+    // The engine names the layer kind in English; say what the user can do.
+    if (text.includes('not a pixel layer')) return '请选择一个像素图层';
+    if (text.includes('no active layer')) return '请先选择一个图层';
+    if (text.includes('no document open')) return '请先打开一张照片';
+    return text;
   }
 
   private edit(command: string, params: string): boolean {
@@ -584,11 +598,10 @@ struct Index {
     }
     const needsAdd = this.appliedFilter === '';
     if (needsAdd) {
-      const convert = this.exec('filter.convertForSmartFilters', '{}', false);
-      if (!convert.ok) {
-        this.status = '无法转换为智能对象：请选择有像素的图层';
-        return;
-      }
+      // Best effort: an already-smart layer refuses the conversion, which is
+      // exactly the state this needs. The filter command decides success.
+      this.exec('filter.convertForSmartFilters', '{}', false);
+      this.status = '';
     }
     const params = this.filterParamsJSON(kind);
     let cmd: string = kind.command;
@@ -600,7 +613,7 @@ struct Index {
     const reply = this.exec(cmd, payload, false);
     if (reply.ok) {
       this.appliedFilter = kind.id;
-      this.status = `${kind.title} · 可再编辑`;
+      this.status = '';
       this.refreshDocument();
       this.requestFrame();
     }
@@ -625,7 +638,8 @@ struct Index {
   }
 
   private applyCorrection(command: string, title: string, params: string = '{}'): void {
-    if (this.edit(command, params)) this.status = `已应用${title}`;
+    // Success stays silent: the canvas is the confirmation.
+    this.edit(command, params);
   }
 
   private applySelection(): void {
@@ -642,12 +656,8 @@ struct Index {
   }
 
   private applyContentAware(): void {
-    if (!this.hasSelection) {
-      this.status = '先在“选区”工具里框出要消除的区域';
-      return;
-    }
+    if (!this.hasSelection) return;
     if (this.edit('edit.contentAwareFill', '{"sampling":"auto","output":"new"}')) {
-      this.status = '已消除并新建图层';
       this.hasSelection = false;
     }
   }
@@ -864,9 +874,7 @@ struct Index {
         Button('清除', { type: ButtonType.Normal }).layoutWeight(1).height(40).borderRadius(8)
           .backgroundColor(CONTROL_BG).fontColor(LABEL).fontSize(12.5).onClick(() => { this.clearSelection(); })
       }.width('100%')
-      if (this.hasSelection) {
-        Text('选区已启用 · 滤镜与调色以它为蒙版').fontColor(ACCENT).fontSize(11.5)
-      }
+
       if (this.status) { Text(this.status).fontColor('#FF9E8C').fontSize(11.5) }
     }.width('100%')
   }
@@ -874,10 +882,6 @@ struct Index {
   @Builder
   private RemoveBody() {
     Column({ space: 8 }) {
-      Text(this.hasSelection
-        ? '用选区周围的像素填充，输出到新图层，一步可撤销'
-        : '先在“选区”工具里框出要消除的区域')
-        .fontSize(11.5).fontColor(SECONDARY)
       Button('自动消除', { type: ButtonType.Normal })
         .width('100%').height(42).borderRadius(8)
         .backgroundColor(this.hasSelection ? ACCENT : CONTROL_BG)

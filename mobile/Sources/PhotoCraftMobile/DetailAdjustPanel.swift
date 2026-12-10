@@ -197,7 +197,7 @@ struct DetailAdjustPanel: View {
     /// later slider edit (Selective Color's CMYK rows) can merge the chosen
     /// range back into the update.
     @State private var presets: [String: (title: String, params: [String: String])] = [:]
-    @State private var status = "选择一个调整层，点按即建立可再编辑的图层"
+    @State private var status = ""
     @State private var drag = DetailDragKey()
 
     var body: some View {
@@ -219,12 +219,14 @@ struct DetailAdjustPanel: View {
             }
             Divider().background(MobileStyle.chromeSecondary.opacity(0.25))
             surface(for: selected)
-            Text(status)
-                .font(.system(size: 10.5))
-                .foregroundColor(MobileStyle.chromeSecondary)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("detail.status")
+            if !status.isEmpty {
+                Text(status)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(MobileStyle.chromeSecondary)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("detail.status")
+            }
         }
         .editorPanel()
     }
@@ -414,7 +416,7 @@ struct DetailAdjustPanel: View {
             p["coalesce"] = "\"\(key)\""
             let reply = run("layer.setAdjustment", object(p)) ?? ""
             status = reply.contains("\"ok\":true")
-                ? "\(kind.title) · 图层 \(id)"
+                ? ""
                 : "\(kind.title)失败：" + (Self.errorText(reply) ?? "无回复")
             return
         }
@@ -430,7 +432,7 @@ struct DetailAdjustPanel: View {
             return
         }
         layerIDs[kind.id] = id
-        status = "\(kind.title) · 图层 \(id)"
+        status = ""
     }
 
     private func object(_ fields: [String: String]) -> String {

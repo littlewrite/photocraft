@@ -313,9 +313,7 @@ struct DesktopToolPanel: View {
                     .accessibilityIdentifier("desktop.status")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .editorPanel()
     }
 
     // MARK: - Smart filters
@@ -331,36 +329,28 @@ struct DesktopToolPanel: View {
     private var smartFilterBody: some View {
         VStack(alignment: .leading, spacing: 6) {
             // Family strip: 模糊 / 锐化 / 杂色 / 像素化 / 风格化 / 扭曲 / 其它.
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    ForEach(SmartFilterKind.families) { family in
-                        PanelTile(title: family.title, symbol: nil,
-                                  isSelected: activeFamily == family.id) {
-                            activeFamily = family.id
-                        }
-                        .accessibilityIdentifier("filter.family.\(family.id)")
+            PanelStrip {
+                ForEach(SmartFilterKind.families) { family in
+                    PanelTile(title: family.title, symbol: nil,
+                              isSelected: activeFamily == family.id) {
+                        activeFamily = family.id
                     }
+                    .accessibilityIdentifier("filter.family.\(family.id)")
                 }
             }
-            // Filters of the active family.
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    ForEach(shownFamily.filters) { kind in
-                        PanelTile(title: kind.title, symbol: kind.symbol,
-                                  isSelected: selectedFilter == kind.id) {
-                            chooseFilter(kind)
-                        }
-                        .accessibilityIdentifier("filter.kind.\(kind.id)")
+            // Filters of the active family: one row, scrolled.
+            PanelStrip {
+                ForEach(shownFamily.filters) { kind in
+                    PanelTile(title: kind.title, symbol: kind.symbol,
+                              isSelected: selectedFilter == kind.id) {
+                        chooseFilter(kind)
                     }
+                    .accessibilityIdentifier("filter.kind.\(kind.id)")
                 }
             }
             // Parameters of the selected filter, shaped by each param's kind.
             ForEach(currentFilter.params) { param in
                 paramView(param)
-            }
-            if currentFilter.params.isEmpty {
-                Text("点瓦片添加：\(currentFilter.title)").font(.system(size: 10.5))
-                    .foregroundColor(MobileStyle.chromeSecondary)
             }
         }
         .onAppear {
@@ -445,7 +435,7 @@ struct DesktopToolPanel: View {
         let replace = appliedFilter != nil && (appliedFilter != kind.id || kind.params.isEmpty)
         if replace {
             let del = run("layer.smartFilter.delete", "{\"index\":0}") ?? ""
-            if !ok(del) { status = "替换滤镜失败：\(errorText(del) ?? "无回复")"; return }
+            if !ok(del) { status = "替换滤镜失败：\(humanError(del))"; return }
             appliedFilter = nil
         }
         commitFilter(kind)
@@ -454,11 +444,11 @@ struct DesktopToolPanel: View {
     private func commitFilter(_ kind: SmartFilterKind) {
         let needsAdd = appliedFilter == nil
         if needsAdd {
-            let convertReply = run("filter.convertForSmartFilters", "{}") ?? ""
-            guard ok(convertReply) else {
-                status = "无法转换为智能对象：\(errorText(convertReply) ?? "请选择有像素的图层")"
-                return
-            }
+            // Conversion is best effort. A layer that is already a smart object
+            // refuses it — and that refusal is the state this needs, not a
+            // failure, so it must not reach the user. The filter command below
+            // decides whether the tap actually worked.
+            _ = run("filter.convertForSmartFilters", "{}")
         }
         var keys: [String: String] = [:]
         for p in kind.params {
@@ -471,11 +461,11 @@ struct DesktopToolPanel: View {
         let payload = cmd == "layer.smartFilter.setParams" ? wrapSetParams(params) : params
         let reply = run(cmd, payload) ?? ""
         guard ok(reply) else {
-            status = "失败：\(errorText(reply) ?? "无回复")"
+            status = "\(kind.title)失败：\(humanError(reply))"
             return
         }
         appliedFilter = kind.id
-        status = "\(kind.title) · 可再编辑"
+        status = ""
     }
 
     private func initialValue(_ p: SmartFilterParam) -> ParamValue {
@@ -496,65 +486,54 @@ struct DesktopToolPanel: View {
     // MARK: - One-shot corrections
 
     private var correctionBody: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 2) {
-                PanelTile(title: "去色", symbol: "circle.lefthalf.filled") {
-                    applyCorrection("image.adjustments.desaturate", "去色")
-                }
-                .accessibilityIdentifier("correction.desaturate")
-                PanelTile(title: "均衡", symbol: "chart.bar.fill") {
-                    applyCorrection("image.adjustments.equalize", "均衡")
-                }
-                .accessibilityIdentifier("correction.equalize")
+        PanelStrip {
+            PanelTile(title: "去色", symbol: "circle.lefthalf.filled") {
+                applyCorrection("image.adjustments.desaturate", "去色")
             }
-            HStack(spacing: 2) {
-                PanelTile(title: "阴影高光", symbol: "sun.min") {
-                    applyCorrection("image.adjustments.shadowsHighlights", "阴影高光",
-                                    "{\"shadowAmount\":80,\"blackClip\":0,\"whiteClip\":0}")
-                }
-                .accessibilityIdentifier("correction.shadowsHighlights")
-                PanelTile(title: "替换颜色", symbol: "paintbrush.fill") {
-                    applyCorrection("image.adjustments.replaceColor", "替换颜色",
-                                    "{\"color\":\"#4d66cc\",\"fuzziness\":200,\"hue\":90,\"saturation\":30}")
-                }
-                .accessibilityIdentifier("correction.replaceColor")
-                PanelTile(title: "匹配颜色", symbol: "arrow.triangle.2.circlepath") {
-                    applyCorrection("image.adjustments.matchColor", "匹配颜色",
-                                    "{\"neutralize\":true,\"intensity\":50}")
-                }
-                .accessibilityIdentifier("correction.matchColor")
+            .accessibilityIdentifier("correction.desaturate")
+            PanelTile(title: "均衡", symbol: "chart.bar.fill") {
+                applyCorrection("image.adjustments.equalize", "均衡")
             }
-            Text("作用于当前像素图层，一步可撤销").font(.system(size: 10.5))
-                .foregroundColor(MobileStyle.chromeSecondary)
+            .accessibilityIdentifier("correction.equalize")
+            PanelTile(title: "阴影高光", symbol: "sun.min") {
+                applyCorrection("image.adjustments.shadowsHighlights", "阴影高光",
+                                "{\"shadowAmount\":80,\"blackClip\":0,\"whiteClip\":0}")
+            }
+            .accessibilityIdentifier("correction.shadowsHighlights")
+            PanelTile(title: "替换颜色", symbol: "paintbrush.fill") {
+                applyCorrection("image.adjustments.replaceColor", "替换颜色",
+                                "{\"color\":\"#4d66cc\",\"fuzziness\":200,\"hue\":90,\"saturation\":30}")
+            }
+            .accessibilityIdentifier("correction.replaceColor")
+            PanelTile(title: "匹配颜色", symbol: "arrow.triangle.2.circlepath") {
+                applyCorrection("image.adjustments.matchColor", "匹配颜色",
+                                "{\"neutralize\":true,\"intensity\":50}")
+            }
+            .accessibilityIdentifier("correction.matchColor")
         }
     }
 
     private func applyCorrection(_ command: String, _ title: String, _ params: String = "{}") {
         let reply = run(command, params) ?? ""
-        status = ok(reply) ? "已应用\(title)" : "\(title)失败：\(errorText(reply) ?? "请选择有像素的图层")"
+        // Success stays silent: the canvas is the confirmation. A refusal is
+        // the only thing worth a line, and it never names the engine command.
+        status = ok(reply) ? "" : "\(title)失败：\(humanError(reply))"
     }
 
     // MARK: - Content-Aware Fill
 
     private var contentAwareBody: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 2) {
-                PanelTile(title: "自动消除", symbol: "wand.and.stars", isEnabled: hasSelection) {
-                    applyContentAware()
-                }
-                .accessibilityIdentifier("contentAware.apply")
+        PanelStrip {
+            PanelTile(title: "自动消除", symbol: "wand.and.stars", isEnabled: hasSelection) {
+                applyContentAware()
             }
-            Text(hasSelection
-                 ? "用选区周围的像素填充，输出到新图层，一步可撤销"
-                 : "先在“选区”工具里框出要消除的区域")
-                .font(.system(size: 10.5))
-                .foregroundColor(MobileStyle.chromeSecondary)
+            .accessibilityIdentifier("contentAware.apply")
         }
     }
 
     private func applyContentAware() {
         let reply = run("edit.contentAwareFill", "{\"sampling\":\"auto\",\"output\":\"new\"}") ?? ""
-        status = ok(reply) ? "已消除并新建图层" : "消除失败：\(errorText(reply) ?? "请先建立选区")"
+        status = ok(reply) ? "" : "消除失败：\(errorText(reply) ?? "请先建立选区")"
     }
 
     // MARK: - Perspective crop
@@ -570,7 +549,7 @@ struct DesktopToolPanel: View {
             PanelSliderRow(title: "输出高", value: $perspectiveH, range: 32...1024, step: 1,
                            text: "\(Int(perspectiveH))")
                 .accessibilityIdentifier("perspective.height")
-            HStack(spacing: 2) {
+            PanelStrip {
                 PanelTile(title: "梯形矫正", symbol: "square.on.square") {
                     applyPerspective(skew: 0.12)
                 }
@@ -580,9 +559,6 @@ struct DesktopToolPanel: View {
                 }
                 .accessibilityIdentifier("perspective.apply.strong")
             }
-            Text("用居中的梯形四角矫正为矩形画布，一步完成")
-                .font(.system(size: 10.5))
-                .foregroundColor(MobileStyle.chromeSecondary)
         }
     }
 
@@ -603,7 +579,7 @@ struct DesktopToolPanel: View {
         let corners = "[[\(fmt(dx)),\(fmt(dy))],[\(fmt(w - dx)),\(fmt(h * skew * 0.5))],[\(fmt(w - dx * 0.8)),\(fmt(h - dy))],[\(fmt(dx * 0.8)),\(fmt(h - dy * 0.6))]]"
         let params = "{\"corners\":\(corners),\"width\":\(Int(perspectiveW)),\"height\":\(Int(perspectiveH))}"
         let reply = run("image.perspectiveCrop", params) ?? ""
-        status = ok(reply) ? "已透视矫正" : "透视失败：\(errorText(reply) ?? "四角无效")"
+        status = ok(reply) ? "" : "透视失败：\(humanError(reply))"
     }
 
     private func fmt(_ v: Double) -> String { String(format: "%.1f", v) }
@@ -648,5 +624,21 @@ struct DesktopToolPanel: View {
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let error = root["error"] as? String, !error.isEmpty else { return nil }
         return error
+    }
+
+    /// Engine refusals arrive with a `command \`id\` is not available right now: `
+    /// wrapper written for automation. A panel shows the reason only, never the
+    /// command id.
+    private func humanError(_ reply: String?) -> String {
+        var text = errorText(reply) ?? "请选择有像素的图层"
+        if let at = text.range(of: "is not available right now: ") {
+            text = String(text[at.upperBound...])
+        }
+        // The engine names the layer kind in English ("active layer is a Group
+        // layer, not a pixel layer"). A panel says what the user can do instead.
+        if text.contains("not a pixel layer") { return "请选择一个像素图层" }
+        if text.contains("no active layer") { return "请先选择一个图层" }
+        if text.contains("no document open") { return "请先打开一张照片" }
+        return text
     }
 }

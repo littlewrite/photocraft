@@ -93,6 +93,23 @@ struct PanelTile: View {
     }
 }
 
+/// One row of same-level tiles. Tiles never wrap: when the row is wider than
+/// the panel it scrolls sideways, so a panel keeps its height whatever the
+/// width. A different level (a family and its filters) gets its own strip.
+struct PanelStrip<Content: View>: View {
+    var content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 2) { content }
+        }
+    }
+}
+
 /// The second-level switch used by the foot and the AI kinds row: plain text,
 /// accent when chosen, no pill around it.
 struct PanelTab: View {

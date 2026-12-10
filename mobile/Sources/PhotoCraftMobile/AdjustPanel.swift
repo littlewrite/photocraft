@@ -206,12 +206,14 @@ struct AdjustPanel: View {
             }
             if category == .lightFix {
                 lightFixStrip
-                Text(lightFixStatus.isEmpty ? "按画面直方图自动校正，一步可撤销" : lightFixStatus)
-                    .font(.system(size: 10.5))
-                    .foregroundColor(MobileStyle.chromeSecondary)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("adjust.lightfix.status")
+                if !lightFixStatus.isEmpty {
+                    Text(lightFixStatus)
+                        .font(.system(size: 10.5))
+                        .foregroundColor(MobileStyle.chromeSecondary)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("adjust.lightfix.status")
+                }
             } else {
                 PanelSliderRow(title: selectedField.title,
                                value: binding(selectedField),
@@ -255,7 +257,8 @@ struct AdjustPanel: View {
             return
         }
         if reply.contains("\"ok\":true") {
-            lightFixStatus = "已应用\(fix.title)"
+            // The canvas shows the result; a line repeating it is noise.
+            lightFixStatus = ""
         } else {
             lightFixStatus = "\(fix.title)失败：" + (Self.errorText(reply) ?? "请选择有像素的图层")
         }

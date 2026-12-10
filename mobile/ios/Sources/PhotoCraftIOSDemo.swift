@@ -414,10 +414,6 @@ struct ContentView: View {
     @State private var selectionDragRect: CGRect = .zero
     @State private var selectionDragPoints: [CGPoint] = []
     @State private var showText = false
-    @State private var textDraft = ""
-    @State private var textSize: Double = 72
-    @State private var textColor = 0
-    @State private var textAlign = 1
     @State private var filterMode = false
     @State private var filterBaseline: Int?
     @State private var filterChoice = 0
@@ -1224,6 +1220,14 @@ struct ContentView: View {
                 if let t = AITransform.load() {
                     print("ios: crop redo doc \(Int(t.docWidth))x\(Int(t.docHeight))")
                 }
+            case "filter-panel", "correction-panel":
+                // The desktop tool sheet at each stage: the filter library and
+                // the one-shot corrections, for layout and copy checks.
+                if let path = studioPath { canvas.open(path) }
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                refreshLayers()
+                desktopTool = action == "correction-panel" ? .correction : .smartFilter
+                DispatchQueue.main.async { selectInspector(.desktopTool) }
             case "text-panel":
                 if let path = studioPath { canvas.open(path) }
                 try? await Task.sleep(nanoseconds: 500_000_000)
@@ -1688,8 +1692,13 @@ struct ContentView: View {
                 aiPanel
                     .background(MobileStyle.chrome)
             } else if showText {
-                TextPanel(text: $textDraft, size: $textSize,
-                          colorIndex: $textColor, alignIndex: $textAlign)
+                TextPanel(documentSize: docSize,
+                          run: { command, params in canvas.run(command, params) },
+                          present: {
+                              refreshLayers()
+                              canvas.present()
+                          },
+                          close: { selectInspector(nil) })
                     .background(MobileStyle.chrome)
             } else if showLayers {
                 LayersPanel(rows: layers, status: layerStatus,
@@ -1726,8 +1735,7 @@ struct ContentView: View {
                     close: footClose,
                     doneLabel: footDoneLabel,
                     done: footDone,
-                    doneEnabled: showText ? textReady
-                        : (showAI ? selectionActive : (cropMode ? cropCanApply : true)),
+                    doneEnabled: showAI ? selectionActive : (cropMode ? cropCanApply : true),
                     caption: footCaption,
                     entries: footEntries,
                     selectedEntry: footEntrySelection,
@@ -1860,13 +1868,13 @@ struct ContentView: View {
             moveMode = false
             moveReady = false
             dragging = false
-            showText = false
         }
         showAI = false
         showLayers = panel == .layers
         showAdjust = panel == .adjust
         showTransform = panel == .transform
         showDesktopTool = panel == .desktopTool
+        showText = panel == .text
     }
 
     @MainActor
@@ -2132,9 +2140,7 @@ struct ContentView: View {
             adjustCategory = .light
             DispatchQueue.main.async { selectInspector(.adjust) }
         case .text:
-            selectInspector(nil)
-            showText = true
-            textDraft = ""
+            DispatchQueue.main.async { selectInspector(.text) }
         case .remove:
             filterMode = false
             desktopTool = .contentAware
@@ -2221,12 +2227,7 @@ struct ContentView: View {
         if showAdjust { return "完成调整" }
         if showTransform { return "应用变换" }
         if filterMode { return "应用滤镜" }
-        if showText { return "添加文字" }
         return nil
-    }
-
-    private var textReady: Bool {
-        !textDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var footDone: (() -> Void)? {
@@ -2240,7 +2241,6 @@ struct ContentView: View {
             }
         }
         if filterMode { return { closeFilter(revert: false) } }
-        if showText { return { commitText() } }
         return nil
     }
 
@@ -2315,32 +2315,6 @@ struct ContentView: View {
         guard revert, let baseline = filterBaseline,
               let now = currentHistoryIndex(), now > baseline else { return }
         jumpHistory(to: baseline)
-    }
-
-    /// `type.create` at the document center: the draft becomes a real type
-    /// layer, so it stays editable like any other layer.
-    @MainActor
-    private func commitText() {
-        let text = textDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        let sizes = docSize.split(separator: "×").compactMap { Double($0) }
-        let width = sizes.first ?? 1600
-        let height = sizes.count > 1 ? sizes[1] : 1200
-        let color = pcTextSwatches[min(max(textColor, 0), pcTextSwatches.count - 1)].hex
-        let align = pcTextAligns[min(max(textAlign, 0), pcTextAligns.count - 1)].value
-        let params = "{\"text\":\(pcJsonString(text)),\"x\":\(width / 2),\"y\":\(height / 2),"
-            + "\"size\":\(Int(textSize)),\"align\":\"\(align)\",\"color\":\"\(color)\","
-            + "\"name\":\(pcJsonString(String(text.prefix(24))))}"
-        let reply = canvas.run("type.create", params)
-        if reply.contains("\"ok\":true") {
-            showText = false
-            textDraft = ""
-            refreshLayers()
-            canvas.present()
-            canvas.status = "文字图层已添加"
-        } else {
-            canvas.status = "无法添加文字，请重试"
-        }
     }
 
     @MainActor
@@ -2578,122 +2552,6 @@ struct ContentView: View {
         canvas.present()
         refreshLayers()
         return reply
-    }
-}
-
-struct TextSwatch {
-    let name: String
-    let hex: String
-    let color: Color
-}
-
-let pcTextSwatches: [TextSwatch] = [
-    TextSwatch(name: "白色", hex: "#ffffff", color: .white),
-    TextSwatch(name: "黑色", hex: "#000000", color: .black),
-    TextSwatch(name: "橙色", hex: "#ff5a00", color: MobileStyle.accent),
-    TextSwatch(name: "黄色", hex: "#ffcc00", color: Color(red: 1, green: 0.8, blue: 0)),
-    TextSwatch(name: "红色", hex: "#ff3b30", color: Color(red: 1, green: 0.231, blue: 0.188)),
-]
-
-let pcTextAligns: [(name: String, symbol: String, value: String)] = [
-    ("左对齐", "text.alignleft", "left"),
-    ("居中", "text.aligncenter", "center"),
-    ("右对齐", "text.alignright", "right"),
-]
-
-/// Text composer inside the editor: the draft, size, color and alignment are
-/// host state, so the edit head's ✓ can commit them as one `type.create`.
-struct TextPanel: View {
-    @Binding var text: String
-    @Binding var size: Double
-    @Binding var colorIndex: Int
-    @Binding var alignIndex: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ZStack(alignment: .topLeading) {
-                if text.isEmpty {
-                    Text("输入文字")
-                        .font(.system(size: 15))
-                        .foregroundColor(MobileStyle.chromeSecondary.opacity(0.7))
-                        .padding(.top, 9)
-                        .padding(.leading, 5)
-                        .allowsHitTesting(false)
-                }
-                TextField("", text: $text, axis: .vertical)
-                    .lineLimit(1...3)
-                    .font(.system(size: 15))
-                    .textFieldStyle(.plain)
-                    .foregroundColor(MobileStyle.chromeLabel)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 9)
-                    .accessibilityIdentifier("text.field")
-            }
-            .background(MobileStyle.chromeInset)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-
-            PanelSliderRow(title: "字号", value: $size, range: 12...240,
-                           text: "\(Int(size))", reset: { size = 72 })
-
-            HStack(spacing: 6) {
-                Text("颜色")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(MobileStyle.chromeSecondary)
-                    .frame(width: 44, alignment: .leading)
-                ForEach(pcTextSwatches.indices, id: \.self) { index in
-                    let swatch = pcTextSwatches[index]
-                    Button {
-                        colorIndex = index
-                    } label: {
-                        Circle()
-                            .fill(swatch.color)
-                            .overlay(
-                                Circle().stroke(index == colorIndex
-                                    ? MobileStyle.accent
-                                    : Color.white.opacity(0.18),
-                                    lineWidth: index == colorIndex ? 2 : 1)
-                            )
-                            .frame(width: 22, height: 22)
-                            .frame(width: 36, height: 30)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(swatch.name)
-                    .accessibilityValue(index == colorIndex ? "Selected" : "")
-                    .accessibilityIdentifier("text.color.\(index)")
-                }
-            }
-
-            HStack(spacing: 6) {
-                Text("对齐")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(MobileStyle.chromeSecondary)
-                    .frame(width: 44, alignment: .leading)
-                ForEach(pcTextAligns.indices, id: \.self) { index in
-                    let align = pcTextAligns[index]
-                    Button {
-                        alignIndex = index
-                    } label: {
-                        Image(systemName: align.symbol)
-                            .font(.system(size: 14))
-                            .foregroundColor(index == alignIndex
-                                ? MobileStyle.accent
-                                : MobileStyle.chromeSecondary)
-                            .frame(width: 38, height: 28)
-                            .background(index == alignIndex
-                                ? MobileStyle.chromeInset
-                                : Color.clear)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(align.name)
-                    .accessibilityValue(index == alignIndex ? "Selected" : "")
-                    .accessibilityIdentifier("text.align.\(index)")
-                }
-            }
-        }
-        .editorPanel()
     }
 }
 

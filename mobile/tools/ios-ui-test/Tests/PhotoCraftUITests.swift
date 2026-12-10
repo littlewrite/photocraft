@@ -18,6 +18,19 @@ final class PhotoCraftUITests: XCTestCase {
         return app
     }
 
+    /// The studio fixture opens on its Scene group; one-shot pixel commands
+    /// need the raster layer under it, so select Background through 图层.
+    private func selectBackgroundLayer(_ app: XCUIApplication) {
+        app.buttons["图层"].tap()
+        // The eye button is labelled "Hide Background"; the select target
+        // starts with the layer name.
+        let row = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Background")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "layer list did not show Background")
+        row.tap()
+        app.buttons["editor.panel.close"].tap()
+    }
+
     /// 编辑 opens the crop sub-tool; its entry row switches to 旋转.
     private func openTransform(_ app: XCUIApplication) {
         app.buttons["编辑"].tap()
@@ -477,7 +490,7 @@ final class PhotoCraftUITests: XCTestCase {
         field.tap()
         field.typeText("Hello")
         XCTAssertEqual(field.value as? String, "Hello", "field did not commit the typed text")
-        app.buttons["editor.panel.done"].tap()
+        app.buttons["text.create"].tap()
         app.buttons["图层"].tap()
         let layerTitle = app.staticTexts.matching(
             NSPredicate(format: "label BEGINSWITH '图层 '")
@@ -982,10 +995,11 @@ final class PhotoCraftUITests: XCTestCase {
         XCTAssertEqual(app.sliders.count, 0,
                        "光线矫正 is a one-shot action strip, not a slider")
         auto.tap()
-        let status = app.staticTexts["adjust.lightfix.status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 60), "no light-fix status")
-        XCTAssertEqual(status.label, "已应用自动色调",
-                       "the engine did not report the auto-tone step")
+        // A refusal is the only thing this row prints now, so its absence after
+        // the tap is the pass condition: the one-shot step ran silently.
+        sleep(2)
+        XCTAssertFalse(app.staticTexts["adjust.lightfix.status"].exists,
+                       "自动色调 must apply without a status line")
     }
 
     /// Opening and closing a panel must not move or resize the canvas: the
@@ -1211,11 +1225,11 @@ final class PhotoCraftUITests: XCTestCase {
         XCTAssertTrue(slider.waitForExistence(timeout: 5), "阈值 slider missing")
         slider.adjust(toNormalizedSliderPosition: 0.7)
         sleep(1)
-        let status = app.staticTexts["detail.status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-        XCTAssertTrue(status.label.contains("阈值 · 图层"),
-                      "阈值 drag must create an adjustment layer: \(status.label)")
-        app.buttons["完成调整"].tap()
+        // The panel no longer narrates itself: the layer list is the evidence.
+        app.buttons["图层"].tap()
+        XCTAssertTrue(app.staticTexts["阈值"].waitForExistence(timeout: 10),
+                      "阈值 drag must create an adjustment layer")
+        app.buttons["editor.panel.close"].tap()
         app.buttons["撤销"].tap()
         app.buttons["图层"].tap()
         XCTAssertFalse(app.staticTexts["阈值"].exists,
@@ -1236,17 +1250,19 @@ final class PhotoCraftUITests: XCTestCase {
         XCTAssertEqual(app.sliders.count, 6, "黑白 must expose all six hue channels")
         red.adjust(toNormalizedSliderPosition: 0.8)
         sleep(1)
-        let status = app.staticTexts["detail.status"]
-        XCTAssertTrue(status.label.contains("黑白 · 图层"),
-                      "黑白 drag must create a layer: \(status.label)")
 
         // Preset: 照片滤镜's warm tile creates another real layer.
         app.buttons["detail.kind.photoFilter"].tap()
         XCTAssertTrue(app.buttons["detail.preset.暖色"].waitForExistence(timeout: 5),
                       "照片滤镜 presets missing")
         app.buttons["detail.preset.暖色"].tap()
-        XCTAssertTrue(status.label.contains("照片滤镜 · 图层"),
-                      "照片滤镜 preset must create a layer: \(status.label)")
+        sleep(1)
+        // Both layers are the evidence; the panel prints nothing on success.
+        app.buttons["图层"].tap()
+        XCTAssertTrue(app.staticTexts["黑白"].waitForExistence(timeout: 10),
+                      "黑白 drag must create a layer")
+        XCTAssertTrue(app.staticTexts["照片滤镜"].exists,
+                      "照片滤镜 preset must create a layer")
     }
 
     // MARK: - Desktop tools (smart filters / corrections / content-aware / perspective)
@@ -1256,6 +1272,7 @@ final class PhotoCraftUITests: XCTestCase {
     func testDesktopToolTabsAndCorrection() throws {
         let app = launch("studio")
         XCTAssertTrue(app.buttons["消除"].waitForExistence(timeout: 20))
+        selectBackgroundLayer(app)
         app.buttons["消除"].tap()
         XCTAssertTrue(app.buttons["滤镜库"].waitForExistence(timeout: 5),
                       "desktop tool tabs did not appear")
@@ -1266,10 +1283,10 @@ final class PhotoCraftUITests: XCTestCase {
         XCTAssertTrue(app.buttons["correction.desaturate"].waitForExistence(timeout: 5),
                       "correction tiles missing")
         app.buttons["correction.desaturate"].tap()
-        let status = app.staticTexts["desktop.status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-        XCTAssertTrue(status.label.contains("去色"),
-                      "去色 must apply: \(status.label)")
+        // Success is silent; only a refusal writes desktop.status.
+        sleep(2)
+        let refusal = app.staticTexts["desktop.status"]
+        XCTAssertFalse(refusal.exists, "去色 must apply without a status line: \(refusal.exists ? refusal.label : "")")
     }
 
     /// The 校正 tab also carries the three one-shot corrections from 4.5.
@@ -1277,6 +1294,7 @@ final class PhotoCraftUITests: XCTestCase {
     func testCorrectionTilesApplyShadowsReplaceAndMatch() throws {
         let app = launch("studio")
         XCTAssertTrue(app.buttons["消除"].waitForExistence(timeout: 20))
+        selectBackgroundLayer(app)
         app.buttons["消除"].tap()
         app.buttons["校正"].tap()
         let status = app.staticTexts["desktop.status"]
@@ -1288,9 +1306,9 @@ final class PhotoCraftUITests: XCTestCase {
             let tile = app.buttons[id]
             XCTAssertTrue(tile.waitForExistence(timeout: 5), "missing correction tile \(id)")
             tile.tap()
-            XCTAssertTrue(status.waitForExistence(timeout: 5))
-            XCTAssertTrue(status.label.contains(title),
-                          "\(id) must apply: \(status.label)")
+            sleep(2)
+            XCTAssertFalse(status.exists,
+                           "\(id) must apply without a status line (\(title))")
         }
     }
 
@@ -1305,16 +1323,17 @@ final class PhotoCraftUITests: XCTestCase {
                       "smart filter library missing")
         app.buttons["高斯模糊"].tap()
         let status = app.staticTexts["desktop.status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-        XCTAssertTrue(status.label.contains("高斯模糊") && status.label.contains("可再编辑"),
-                      "gaussian blur must become an editable smart filter: \(status.label)")
+        // Adding a filter is silent unless something refused: the layer is
+        // either converted or was already smart, and both are successes.
+        sleep(2)
+        XCTAssertFalse(status.exists,
+                       "gaussian blur must apply without a status line")
         // Editing the same filter's slider uses setParams and keeps one filter.
         let radius = app.sliders["filter.slider.radius"]
         XCTAssertTrue(radius.waitForExistence(timeout: 5), "gaussian radius slider missing")
         radius.adjust(toNormalizedSliderPosition: 0.6)
         sleep(1)
-        XCTAssertTrue(status.label.contains("可再编辑"),
-                      "editing params must keep the filter editable: \(status.label)")
+        XCTAssertFalse(status.exists, "editing params must not report anything")
     }
 
     /// Content-Aware Fill is gated on a selection: without one the tile is
@@ -1378,14 +1397,15 @@ final class PhotoCraftUITests: XCTestCase {
         // Enum param renders as option tiles with a stable identifier.
         XCTAssertTrue(app.buttons["filter.option.mode.0"].waitForExistence(timeout: 5),
                       "polar coordinates mode must render as option tiles")
+        // Adding and re-parameterising a filter is silent unless it refused.
         let status = app.staticTexts["desktop.status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-        XCTAssertTrue(status.label.contains("极坐标") && status.label.contains("可再编辑"),
-                      "enum-parameter filter must still create an editable filter: \(status.label)")
+        sleep(2)
+        XCTAssertFalse(status.exists,
+                       "enum-parameter filter must apply without a status line: \(status.exists ? status.label : "")")
         app.buttons["filter.option.mode.1"].tap()
-        sleep(1)
-        XCTAssertTrue(status.label.contains("可再编辑"),
-                      "changing an enum option must keep it editable: \(status.label)")
+        sleep(2)
+        XCTAssertFalse(status.exists,
+                       "changing an enum option must stay silent: \(status.exists ? status.label : "")")
     }
 
     /// The 马赛克 top-level tool is no longer greyed out: it opens the filter

@@ -53,4 +53,4 @@ struct AdaptiveWorkspace<Canvas: View, Inspector: View>: View {
 
 /// One active editor panel. Erase only at the host's panel-selection boundary,
 /// keeping the editor's main view builder shallow on iOS and CrossSwift.
-enum EditorInspector { case layers, adjust, transform, desktopTool }
+enum EditorInspector { case layers, adjust, transform, desktopTool, text }

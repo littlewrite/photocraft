@@ -1036,99 +1036,6 @@ struct CameraPanelHost: View {
     }
 }
 
-/// Text-input probe: a real platform text field (the system IME writes into
-/// it) and a command that turns the committed string into a text layer. The
-/// binding is shown live so composition and commit are observable in a UI dump.
-struct TextPanel: View {
-    var close: () -> Void
-
-    @State private var text = ""
-    @State private var status = "为照片添加标题或说明文字"
-
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                Text("文字")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
-                Spacer()
-                Button("收起") { close() }
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(MobileStyle.chromeSecondary)
-            }
-
-            TextField("输入文字", text: $text)
-                .onChange(of: text) { value in
-                    logIme("field: \(value) | \(scalars(value))")
-                }
-
-            Button("创建文字图层") { createLayer() }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background(MobileStyle.accent)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .buttonStyle(.plain)
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-            Text(status)
-                .font(.caption2)
-                .lineLimit(3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(16)
-    }
-
-    private func createLayer() {
-        let params = "{\"x\":120,\"y\":280,\"size\":96,\"text\":\(quoted(text))}"
-        let reply = "type.create".withCString { id in
-            params.withCString { pc_engine_execute(id, $0) }
-        }
-        guard let reply else { return }
-        defer { pc_engine_string_free(reply) }
-        let body = String(cString: reply)
-        status = body.contains("\"ok\":true") ? "文字图层已添加" : "无法添加文字，请重试"
-        logIme("create: text=\(text) | \(scalars(text)) | \(body)")
-        if body.contains("\"ok\":true") {
-            // The panel now covers a mounted canvas: rebuild the preview while
-            // the panel is up, so closing it does not wait for a composite.
-            sharedCanvas.noteDocumentChanged()
-            sharedCanvas.presentDocument()
-        }
-    }
-
-    /// Android's shared Text panel has no console; the shim forwards this to
-    /// logcat. The iOS panel writes its own file instead.
-    private func logIme(_ line: String) {
-        #if os(Android)
-        _ = line.withCString { pc_ime_log($0) }
-        #endif
-    }
-
-    private func scalars(_ value: String) -> String {
-        value.unicodeScalars
-            .map { "U+" + String($0.value, radix: 16, uppercase: true) }
-            .joined(separator: " ")
-    }
-
-    /// Minimal JSON string escaping; the text comes from a keyboard, so quotes,
-    /// backslashes and newlines are the cases that matter.
-    private func quoted(_ value: String) -> String {
-        var out = "\""
-        for scalar in value.unicodeScalars {
-            switch scalar {
-            case "\"": out += "\\\""
-            case "\\": out += "\\\\"
-            case "\n": out += "\\n"
-            case "\r": out += "\\r"
-            case "\t": out += "\\t"
-            default: out.unicodeScalars.append(scalar)
-            }
-        }
-        return out + "\""
-    }
-}
-
 /// Viewport transform from the engine; the UI only places normalized boxes.
 struct ViewTransform {
     let scale: Double
@@ -1484,7 +1391,7 @@ struct PhotoCraftDemoView: View {
                     if showBatch {
                         if !batch.running && !batch.importing { showBatch = false }
                     } else if showCamera { showCamera = false }
-                    else if showText { showText = false }
+                    else if showText { selectInspector(nil) }
                     else if showAI { showAI = false }
                     else if showHistory { closeHistory() }
                     else if showActions { closeActions() }
@@ -1538,29 +1445,12 @@ struct PhotoCraftDemoView: View {
         } else {
             ZStack {
                 mainContent
-                    .allowsHitTesting(!showActions && !showText && !showAI && !showHistory && !panelTapGuard)
-                    .accessibilityHidden(showActions || showText || showAI || showHistory)
+                    .allowsHitTesting(!showActions && !showAI && !showHistory && !panelTapGuard)
+                    .accessibilityHidden(showActions || showAI || showHistory)
                 // Tool panels cover the canvas instead of replacing it, so the
                 // native surface, its viewport and its navigation proxy stay
-                // mounted while a panel is open.
-                if showText {
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        TextPanel(close: {
-                            guardPanelTap()
-                            showText = false
-                            sharedCanvas.restoreNavigationProxy()
-                        })
-                        .frame(maxWidth: 560)
-                        .background(MobileStyle.chrome)
-                        .clipShape(RoundedRectangle(cornerRadius: MobileStyle.cornerRadius))
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 68)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.black.opacity(0.24))
-                    .environment(\.colorScheme, .dark)
-                }
+                // mounted while a panel is open. 文字 is one of them: it sits in
+                // the same inspector slot as 滤镜/校正, not in a card of its own.
                 if showAI {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
@@ -1725,6 +1615,7 @@ struct PhotoCraftDemoView: View {
         showAdjust = panel == .adjust
         showTransform = panel == .transform
         showDesktopTool = panel == .desktopTool
+        showText = panel == .text
         if panel == nil { sharedCanvas.restoreNavigationProxy() }
     }
 
@@ -1843,6 +1734,16 @@ struct PhotoCraftDemoView: View {
         if cropMode {
             return AnyView(EmptyView())
         }
+        if showText {
+            return AnyView(TextPanel(
+                documentSize: canvas.documentSize,
+                run: { command, params in adjustCommand(command, params) },
+                present: {
+                    sharedCanvas.noteDocumentChanged()
+                    sharedCanvas.presentDocument()
+                },
+                close: { selectInspector(nil) }))
+        }
         if showLayers {
             return AnyView(LayersPanel(rows: layers, status: layerStatus,
                 close: { selectInspector(nil) },
@@ -1918,9 +1819,14 @@ struct PhotoCraftDemoView: View {
                     if !canvas.editorCommandBusy { openLayersFromTopBar() }
                 })
 
-            AdaptiveWorkspace(showsInspector: showLayers || showAdjust || showTransform || showDesktopTool,
+            AdaptiveWorkspace(showsInspector: showLayers || showAdjust || showTransform
+                              || showDesktopTool || showText,
                               overlaysCanvas: true,
-                              inspectorHeight: showLayers ? 300 : (showAdjust ? 180 : 200)) {
+                              // 文字 needs room for the field, the size slider, the
+                              // colour and alignment strips and the create button;
+                              // a 200 pt slot clipped the field and the button.
+                              inspectorHeight: showLayers ? 300
+                                  : (showText ? 340 : (showAdjust ? 180 : 200))) {
                 ZStack {
                     AndroidNativeSurface(token: sharedCanvas.token, active: true, revision: revision)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2023,7 +1929,7 @@ struct PhotoCraftDemoView: View {
     }
 
     private var isEditSession: Bool {
-        showAdjust || cropMode || showLayers || showTransform || moveMode || showDesktopTool
+        showAdjust || cropMode || showLayers || showTransform || moveMode || showDesktopTool || showText
     }
 
     private var cropCanApply: Bool {
@@ -2112,7 +2018,7 @@ struct PhotoCraftDemoView: View {
             DispatchQueue.main.async { selectInspector(.adjust) }
         case .text:
             dismissPanels()
-            showText = true
+            DispatchQueue.main.async { selectInspector(.text) }
         default:
             break
         }
@@ -2150,8 +2056,6 @@ struct PhotoCraftDemoView: View {
             closeAdjust(revert: true)
         } else if showTransform {
             closeTransform(revert: true)
-        } else if showDesktopTool {
-            selectInspector(nil)
         } else {
             selectInspector(nil)
         }
@@ -2162,6 +2066,7 @@ struct PhotoCraftDemoView: View {
         if cropMode { return "取消" }
         if showAdjust { return "收起" }
         if showLayers { return "关闭图层" }
+        if showText { return "关闭文字" }
         if showDesktopTool { return "关闭" }
         return "取消变换"
     }
