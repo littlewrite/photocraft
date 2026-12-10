@@ -12,6 +12,8 @@ harmony/oh_modules/
 harmony/entry/oh_modules/
 harmony/entry/build/
 harmony/entry/libs/arm64-v8a/*.so
+# Swift objects for Harmony: build-swift.sh output (linked into libentry.so)
+harmony/.swift/
 harmony/local.properties
 fixtures/private/
 

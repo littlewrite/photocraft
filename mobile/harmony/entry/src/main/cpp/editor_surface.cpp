@@ -5,6 +5,10 @@
 
 #include "photocraft_mobile.h"
 
+// Defined in harmony_app_host.cpp: adds the CrossSwift host exports to this
+// module. Two N-API modules named "entry" cannot both answer an import.
+void RegisterHarmonyAppHostApi(napi_env env, napi_value exports);
+
 namespace {
 constexpr unsigned int kLogDomain = 0x0f00;
 constexpr char kLogTag[] = "PhotoCraftEditor";
@@ -117,6 +121,7 @@ napi_value Init(napi_env env, napi_value exports) {
         {"pollPreview", nullptr, PollPreview, nullptr, nullptr, nullptr, napi_default, nullptr},
     };
     napi_define_properties(env, exports, sizeof(methods) / sizeof(methods[0]), methods);
+    RegisterHarmonyAppHostApi(env, exports);
 
     napi_value instance = nullptr;
     OH_NativeXComponent* component = nullptr;
