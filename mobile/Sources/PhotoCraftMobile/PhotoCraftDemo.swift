@@ -2102,7 +2102,10 @@ struct PhotoCraftDemoView: View {
                         AIPoseOverlay(points: aiPoints)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    if showAI, selectionMethod != "ai" {
+                    // The outline belongs to the selection, not to the panel:
+                    // once a scope exists it has to stay visible while 滤镜/调色
+                    // edit inside it, which is what the iOS reference does.
+                    if (selectionActive || selectionDragStart != nil), !cropMode {
                         SelectionOutlineView(shape: selectionShape,
                                              bounds: selectionBounds,
                                              dragRect: selectionDragStart != nil && selectionMethod == "rect"
