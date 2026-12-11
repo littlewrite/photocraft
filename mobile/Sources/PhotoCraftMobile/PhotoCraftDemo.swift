@@ -499,10 +499,19 @@ final class CanvasController: ObservableObject, AndroidNativeSurfaceDelegate {
         refreshDocumentSize()
         if attached, !proxyReady, pendingAdjustmentEdge == nil {
             if !requestAdjustmentPreview(longEdge: previewLongEdge) {
+                // The synchronous proxy branch does not schedule a frame on
+                // its own. Hosts without a permanent vsync pump (Harmony)
+                // would leave needsPresent unconsumed and show a black canvas
+                // after opening a document. requestAdjustmentPreview already
+                // schedules for the async branch; schedulePresent de-dupes.
                 _ = buildProxy(longEdge: previewLongEdge)
             }
         }
         needsPresent = true
+        // Guarantee the first present is consumed on every host. Android/iOS
+        // also run an external frame pump, but schedulePresent() is idempotent
+        // and only advances this frame by ~16 ms, so there is no double draw.
+        schedulePresent()
     }
 
     /// Keep edits serialized on the session thread while transform pixels are
