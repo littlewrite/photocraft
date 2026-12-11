@@ -13,6 +13,11 @@ export const pollPreview: () => number;
 // on after the first frame only pumps once the ability context is attached.
 export const attachNativeAPI: (context: object) => boolean;
 export const detachNativeAPI: (context: object) => boolean;
+export const registerUiRequest: (handler: (what: string) => boolean) => boolean;
+export const pickedDocumentFd: (fd: number) => number;
+export const pickedImageFd: (fd: number) => number;
+export const pickedBatch: (payload: string) => number;
+export const pickedPhotoLayer: (path: string) => number;
 
 // CrossSwift host exports (harmony_app_host.cpp). The SwiftUI tree arrives as
 // JSON through the mount callback; input goes back as numbered events.

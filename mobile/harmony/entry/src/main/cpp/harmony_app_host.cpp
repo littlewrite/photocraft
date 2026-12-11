@@ -41,10 +41,18 @@ extern "C" void photocraftHarmonyResize(double width, double height);
 extern "C" void photocraftHarmonyEvent(std::intptr_t id, std::int32_t event, const char* text);
 extern "C" void photocraftHarmonySetColorScheme(std::int32_t isDark);
 extern "C" void photocraftHarmonyUnmount();
+extern "C" std::int32_t photocraftHarmonyPickedDocument(std::int32_t fd);
+extern "C" std::int32_t photocraftHarmonyPickedImage(std::int32_t fd);
+extern "C" std::int32_t photocraftHarmonyPickedBatch(const char* payload);
+extern "C" std::int32_t photocraftHarmonyPickedPhotoLayer(const char* path);
 
 struct AppHost {
   napi_env env = nullptr;
   napi_ref callback = nullptr;
+  // Ability-level picker dispatcher. Unlike `callback` it survives page
+  // unmount: the ability registers it once and the shared tree may ask for a
+  // picker on any later render pass.
+  napi_ref uiRequest = nullptr;
 } app;
 
 // Files directory the Swift tree keeps its project library in, set once by the
@@ -318,13 +326,42 @@ extern "C" bool harmony_measure_text(const char* text, const char* family, doubl
 }
 
 /// Harmony counterpart of Android's `pc_ui_bridge_request`: the shared UI asks
-/// the host to open a picker or a system dialog. ArkUI dialogs are the next
-/// platform leaf; until then this reports failure instead of pretending.
+/// the host to run a picker. The ability registers a dispatcher (see
+/// `RegisterUiRequest`) which returns true only for requests it actually
+/// handles; everything else still reports failure instead of pretending a
+/// dialog opened. Swift's main queue runs on this N-API loop, so calling into
+/// ArkTS here is the same thread the tree updates arrive on.
 extern "C" std::int32_t pc_ui_bridge_request(const char* what) {
-  OH_LOG_Print(LOG_APP, LOG_WARN, kLogDomain, kLogTag,
-               "host request '%{public}s' has no Harmony implementation yet",
-               what != nullptr ? what : "");
-  return -1;
+  if (what == nullptr || app.env == nullptr || app.uiRequest == nullptr) {
+    OH_LOG_Print(LOG_APP, LOG_WARN, kLogDomain, kLogTag,
+                 "host request '%{public}s' has no Harmony picker handler",
+                 what != nullptr ? what : "");
+    return -1;
+  }
+  napi_value handler, receiver, argument, result;
+  if (napi_get_reference_value(app.env, app.uiRequest, &handler) != napi_ok ||
+      napi_get_undefined(app.env, &receiver) != napi_ok ||
+      napi_create_string_utf8(app.env, what, NAPI_AUTO_LENGTH, &argument) != napi_ok ||
+      napi_call_function(app.env, receiver, handler, 1, &argument, &result) != napi_ok) {
+    bool pending = false;
+    if (napi_is_exception_pending(app.env, &pending) == napi_ok && pending) {
+      napi_value ignored;
+      napi_get_and_clear_last_exception(app.env, &ignored);
+    }
+    OH_LOG_Print(LOG_APP, LOG_WARN, kLogDomain, kLogTag,
+                 "host request '%{public}s' could not be dispatched", what);
+    return -1;
+  }
+  bool accepted = false;
+  napi_get_value_bool(app.env, result, &accepted);
+  if (!accepted) {
+    OH_LOG_Print(LOG_APP, LOG_WARN, kLogDomain, kLogTag,
+                 "host request '%{public}s' is not supported by the Harmony host", what);
+    return -1;
+  }
+  OH_LOG_Print(LOG_APP, LOG_INFO, kLogDomain, kLogTag,
+               "host request '%{public}s' dispatched to the Harmony picker", what);
+  return 0;
 }
 
 /// Harmony counterpart of Android's `pc_android_publish_image`: insert a
@@ -366,6 +403,84 @@ napi_value DetachNativeAPI(napi_env env, napi_callback_info info) {
   return SetAbilityContext(env, info, false);
 }
 
+/// The ability registers one picker dispatcher for the lifetime of the
+/// process. It returns a boolean so an unhandled request names stays a real
+/// failure on the Swift side instead of a fake success.
+napi_value RegisterUiRequest(napi_env env, napi_callback_info info) {
+  napi_value args[1], result;
+  std::size_t count = 1;
+  napi_valuetype type;
+  if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok ||
+      count != 1 || napi_typeof(env, args[0], &type) != napi_ok || type != napi_function) {
+    napi_throw_type_error(env, nullptr, "Expected a picker request handler");
+    return nullptr;
+  }
+  if (app.uiRequest != nullptr && app.env != nullptr) {
+    napi_delete_reference(app.env, app.uiRequest);
+    app.uiRequest = nullptr;
+  }
+  app.env = env;
+  if (napi_create_reference(env, args[0], 1, &app.uiRequest) != napi_ok) {
+    napi_throw_error(env, nullptr, "Could not retain the picker request handler");
+    return nullptr;
+  }
+  return napi_get_boolean(env, true, &result) == napi_ok ? result : nullptr;
+}
+
+/// ArkUI opens a URI and hands the engine a borrowed fd; the engine duplicates
+/// it, so ArkUI closes its own copy as soon as this returns.
+napi_value PickedDocumentFd(napi_env env, napi_callback_info info) {
+  napi_value args[1], result;
+  std::size_t count = 1;
+  std::int32_t fd = -1;
+  if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok ||
+      count != 1 || napi_get_value_int32(env, args[0], &fd) != napi_ok || fd < 0) {
+    napi_throw_type_error(env, nullptr, "Expected a readable file descriptor");
+    return nullptr;
+  }
+  return napi_create_int32(env, photocraftHarmonyPickedDocument(fd), &result) == napi_ok
+             ? result : nullptr;
+}
+
+napi_value PickedImageFd(napi_env env, napi_callback_info info) {
+  napi_value args[1], result;
+  std::size_t count = 1;
+  std::int32_t fd = -1;
+  if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok ||
+      count != 1 || napi_get_value_int32(env, args[0], &fd) != napi_ok || fd < 0) {
+    napi_throw_type_error(env, nullptr, "Expected a readable file descriptor");
+    return nullptr;
+  }
+  return napi_create_int32(env, photocraftHarmonyPickedImage(fd), &result) == napi_ok
+             ? result : nullptr;
+}
+
+/// Multi-select results arrive as a JSON array of app-owned paths, matching
+/// the shape the Android host already hands to the shared library/batch code.
+napi_value PickedBatch(napi_env env, napi_callback_info info) {
+  napi_value args[1], result;
+  std::size_t count = 1;
+  if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok || count != 1) {
+    napi_throw_type_error(env, nullptr, "Expected the picked photo list");
+    return nullptr;
+  }
+  const std::string payload = TextArgument(env, args[0]);
+  return napi_create_int32(env, photocraftHarmonyPickedBatch(payload.c_str()), &result) == napi_ok
+             ? result : nullptr;
+}
+
+napi_value PickedPhotoLayer(napi_env env, napi_callback_info info) {
+  napi_value args[1], result;
+  std::size_t count = 1;
+  if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok || count != 1) {
+    napi_throw_type_error(env, nullptr, "Expected an app-owned photo path");
+    return nullptr;
+  }
+  const std::string path = TextArgument(env, args[0]);
+  return napi_create_int32(env, photocraftHarmonyPickedPhotoLayer(path.c_str()), &result) == napi_ok
+             ? result : nullptr;
+}
+
 /// Called from the module init in editor_surface.cpp: adds the SwiftUI host
 /// functions to the same `libentry.so` exports the editor page imports.
 void RegisterHarmonyAppHostApi(napi_env env, napi_value exports) {
@@ -388,6 +503,11 @@ void RegisterHarmonyAppHostApi(napi_env env, napi_value exports) {
       {"unmountApp", nullptr, UnmountApp, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"unmountSurface", nullptr, UnmountSurface, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"setAppDataDir", nullptr, SetAppDataDir, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"registerUiRequest", nullptr, RegisterUiRequest, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"pickedDocumentFd", nullptr, PickedDocumentFd, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"pickedImageFd", nullptr, PickedImageFd, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"pickedBatch", nullptr, PickedBatch, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"pickedPhotoLayer", nullptr, PickedPhotoLayer, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(methods) / sizeof(methods[0]), methods);
 }

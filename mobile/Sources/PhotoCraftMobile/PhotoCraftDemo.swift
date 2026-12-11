@@ -1074,6 +1074,29 @@ struct ViewTransform {
                       width: abs(x1 - x0), height: abs(y1 - y0))
     }
 
+    /// A document pixel in canvas-view points, by the same surface ratio the
+    /// AI overlays use. Used to draw a committed selection outline.
+    func viewPoint(_ point: CGPoint, in size: CGSize) -> CGPoint {
+        guard surfaceWidth > 0, surfaceHeight > 0 else { return .zero }
+        let x = (originX + Double(point.x) * scale) / surfaceWidth * Double(size.width)
+        let y = (originY + Double(point.y) * scale) / surfaceHeight * Double(size.height)
+        return CGPoint(x: x, y: y)
+    }
+
+    func viewRect(_ rect: CGRect, in size: CGSize) -> CGRect {
+        let a = viewPoint(CGPoint(x: rect.minX, y: rect.minY), in: size)
+        let b = viewPoint(CGPoint(x: rect.maxX, y: rect.maxY), in: size)
+        return CGRect(x: min(a.x, b.x), y: min(a.y, b.y),
+                      width: abs(b.x - a.x), height: abs(b.y - a.y))
+    }
+
+    /// A canvas-view point in document pixels (the inverse of `viewPoint`).
+    func documentPoint(_ point: CGPoint, pointScale: Double) -> CGPoint {
+        guard scale > 0 else { return .zero }
+        return CGPoint(x: (Double(point.x) * pointScale - originX) / scale,
+                       y: (Double(point.y) * pointScale - originY) / scale)
+    }
+
     static var lastError = ""
 
     static func load() -> ViewTransform? {
@@ -1089,6 +1112,90 @@ struct ViewTransform {
         }
         lastError = ""
         return transform
+    }
+}
+
+/// A selection's shape in document pixels: a drawn rect/polygon, or a detected
+/// region. Kept here so the shared source draws the same marching-ants outline
+/// as the iOS reference for rect/lasso selections.
+enum DrawnSelectionShape {
+    case rect(CGRect)
+    case ellipse(CGRect)
+    case polygon([CGPoint])
+}
+
+/// Marching-ants outline: a black dashed casing under a white one, so the
+/// selection stays visible on light and dark photos. Committed shapes map
+/// through the live viewport; the in-progress drag is already in view points.
+struct SelectionOutlineView: View {
+    var shape: DrawnSelectionShape?
+    var bounds: CGRect?
+    var dragRect: CGRect?
+    var dragPoints: [CGPoint]
+    var revision: Int = 0
+
+    @State private var transform: ViewTransform?
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                // Both strokes are siblings of the canvas-side ZStack rather
+                // than a ZStack of their own: a container whose only children
+                // are vector paths collapses to zero size in the non-Apple
+                // hosts, so the casing plus core has to stay flat.
+                if let path = outlinePath(in: geo.size) {
+                    path.stroke(Color.black.opacity(0.65),
+                                style: StrokeStyle(lineWidth: 3, dash: [6, 4]))
+                    path.stroke(Color.white,
+                                style: StrokeStyle(lineWidth: 1.4, dash: [6, 4]))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("选区轮廓")
+        .accessibilityIdentifier("editor.selection.outline")
+        .onAppear(perform: load)
+        .onChange(of: revision) { _, _ in load() }
+    }
+
+    /// The shape to stroke: the in-progress drag in view points, else the
+    /// committed selection mapped through the live viewport.
+    private func outlinePath(in size: CGSize) -> Path? {
+        if let dragRect { return Path(dragRect) }
+        if dragPoints.count > 1 { return polygonPath(dragPoints) }
+        guard let transform else { return nil }
+        return committedPath(transform, size)
+    }
+
+    private func load() {
+        guard let transform = ViewTransform.load() else { return }
+        self.transform = transform
+    }
+
+    private func polygonPath(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() { path.addLine(to: point) }
+        path.closeSubpath()
+        return path
+    }
+
+    private func committedPath(_ transform: ViewTransform, _ size: CGSize) -> Path {
+        switch shape {
+        case .rect(let rect):
+            return Path(transform.viewRect(rect, in: size))
+        case .ellipse(let rect):
+            var path = Path()
+            path.addEllipse(in: transform.viewRect(rect, in: size))
+            return path
+        case .polygon(let points):
+            return polygonPath(points.map { transform.viewPoint($0, in: size) })
+        case nil:
+            guard let bounds, !bounds.isEmpty else { return Path() }
+            return Path(transform.viewRect(bounds, in: size))
+        }
     }
 }
 
@@ -1133,28 +1240,39 @@ struct CropOverlay: View {
 
 struct AIBoxOverlay: View {
     let boxes: [AIBox]
-    let transform: ViewTransform
+    /// Read once the overlay is on screen: the panel previews at 1024 px and
+    /// restores the navigation size on close, so a transform captured earlier
+    /// would be a document-height out.
+    @State private var transform: ViewTransform?
 
     var body: some View {
         GeometryReader { geo in
             // Each box owns a full-size slot and is offset from the top-left.
             // Several `.position` siblings in one GeometryReader drifted on
             // CrossSwift (the second box landed a document-height too low).
-            ZStack(alignment: .topLeading) {
-                ForEach(boxes) { box in
-                    let rect = self.rect(box, geo.size)
-                    Rectangle()
-                        .stroke(Color.green, lineWidth: 2)
-                        .frame(width: rect.width, height: rect.height)
-                        .offset(x: rect.minX, y: rect.minY)
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            if let transform {
+                ZStack(alignment: .topLeading) {
+                    ForEach(boxes) { box in
+                        let rect = self.rect(box, transform, geo.size)
+                        Rectangle()
+                            .stroke(Color.green, lineWidth: 2)
+                            .frame(width: rect.width, height: rect.height)
+                            .offset(x: rect.minX, y: rect.minY)
+                            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                    }
                 }
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
+        .allowsHitTesting(false)
+        .onAppear(perform: load)
     }
 
-    private func rect(_ box: AIBox, _ size: CGSize) -> CGRect {
+    private func load() {
+        transform = ViewTransform.load()
+    }
+
+    private func rect(_ box: AIBox, _ transform: ViewTransform, _ size: CGSize) -> CGRect {
         guard transform.surfaceWidth > 0, transform.surfaceHeight > 0 else { return .zero }
         let x = (transform.originX + box.x * transform.docWidth * transform.scale) / transform.surfaceWidth
         let y = (transform.originY + box.y * transform.docHeight * transform.scale) / transform.surfaceHeight
@@ -1167,20 +1285,29 @@ struct AIBoxOverlay: View {
 
 struct AIPoseOverlay: View {
     let points: [AIPosePoint]
-    let transform: ViewTransform
+    @State private var transform: ViewTransform?
 
     var body: some View {
         GeometryReader { geo in
-            AIPoseSkeletonView(
-                joints: points.enumerated().map { index, point in
-                    joint(index, point, geo.size)
-                },
-                size: geo.size
-            )
+            if let transform {
+                AIPoseSkeletonView(
+                    joints: points.enumerated().map { index, point in
+                        joint(index, point, transform, geo.size)
+                    },
+                    size: geo.size
+                )
+            }
         }
+        .allowsHitTesting(false)
+        .onAppear(perform: load)
     }
 
-    private func joint(_ id: Int, _ point: AIPosePoint, _ size: CGSize) -> AIPoseJoint {
+    private func load() {
+        transform = ViewTransform.load()
+    }
+
+    private func joint(_ id: Int, _ point: AIPosePoint, _ transform: ViewTransform,
+                       _ size: CGSize) -> AIPoseJoint {
         guard transform.surfaceWidth > 0, transform.surfaceHeight > 0 else {
             return AIPoseJoint(id: id, label: point.label, person: point.person, point: .zero)
         }
@@ -1199,6 +1326,19 @@ struct AIPanel: View {
     /// True while the document selection is the active scope; false when the
     /// panel cleared it. The host shows the scope chip from this.
     var onSelectionChanged: (Bool) -> Void = { _ in }
+    /// The method arming the canvas and the drawn feather come from the host so
+    /// the sheet and the canvas gesture stay on one state. Defaults keep the
+    /// detection-only call sites working.
+    var method: String = "ai"
+    var feather: Double = 0
+    var hasSelection: Bool = false
+    var onFeather: (Double) -> Void = { _ in }
+    var onApplyFeather: () -> Void = {}
+    var onInvert: () -> Void = {}
+    var onSelectAll: () -> Void = {}
+    var modifyRadius: Double = 8
+    var onModifyRadius: (Double) -> Void = { _ in }
+    var onModify: (String) -> Void = { _ in }
 
     @State private var snapshot = AISnapshot()
     @State private var job: Int64 = 0
@@ -1212,13 +1352,23 @@ struct AIPanel: View {
             maskApplied: maskApplied,
             selectionApplied: selectionApplied,
             selectedRegion: selectedRegion,
+            method: method,
+            feather: feather,
+            hasSelection: hasSelection,
             onDetect: { start($0) },
             onCancel: { apply(pc_ai_job_cancel(job)) },
             onApplyMask: { applyMask() },
             onApplySelection: { applySelection() },
             onSelectRegion: { applyRegion($0) },
             onClearSelection: { clearSelection() },
-            onClose: close
+            onClose: close,
+            onFeather: onFeather,
+            onApplyFeather: onApplyFeather,
+            onInvert: onInvert,
+            onSelectAll: onSelectAll,
+            modifyRadius: modifyRadius,
+            onModifyRadius: onModifyRadius,
+            onModify: onModify
         )
     }
 
@@ -1345,6 +1495,19 @@ struct PhotoCraftDemoView: View {
     @State private var showsProjects = false
     @State private var showAI = false
     @State private var selectionActive = false
+    /// Which selection method the AI sheet is arming the canvas with: "ai"
+    /// detection, or a drawn "rect"/"lasso". Mirrors the iOS reference so the
+    /// shared source shows the same method row and behaves the same on release.
+    @State private var selectionMethod = "ai"
+    @State private var selectionFeather: Double = 0
+    /// Radius in document pixels for `select.modify.*` on the live selection.
+    @State private var selectionModifyRadius: Double = 8
+    @State private var selectionShape: DrawnSelectionShape?
+    @State private var selectionBounds: CGRect?
+    @State private var selectionRevision = 0
+    @State private var selectionDragStart: CGPoint?
+    @State private var selectionDragRect: CGRect = .zero
+    @State private var selectionDragPoints: [CGPoint] = []
     @State private var showText = false
     @State private var showHistory = false
     /// The desktop-tool panel (smart filters / corrections / content-aware / perspective).
@@ -1354,7 +1517,6 @@ struct PhotoCraftDemoView: View {
     @State private var historyRows: [HistoryRow] = []
     @State private var aiBoxes: [AIBox] = []
     @State private var aiPoints: [AIPosePoint] = []
-    @State private var aiTransform: ViewTransform?
     @State private var layerStatus = ""
     @State private var openingPhoto = false
     @State private var zoom: Float = 1
@@ -1445,15 +1607,34 @@ struct PhotoCraftDemoView: View {
         } else {
             ZStack {
                 mainContent
-                    .allowsHitTesting(!showActions && !showAI && !showHistory && !panelTapGuard)
+                    // A drawn selection (rect/lasso) is made by dragging on the
+                    // canvas while the AI sheet is open, so the canvas keeps its
+                    // hits in those methods only. Detection mode stays inert, the
+                    // way it was before the draw methods existed.
+                    //
+                    // `allowsHitTesting` has to stay *true* here: both non-Apple
+                    // hosts fold it into the node's `enabled` flag, so a false
+                    // value turns the whole canvas — including the drag area the
+                    // rect/lasso drawing rides on — into a dead node.
+                    .allowsHitTesting(!showActions && !(showAI && selectionMethod == "ai")
+                                      && !showHistory && !panelTapGuard)
                     .accessibilityHidden(showActions || showAI || showHistory)
                 // Tool panels cover the canvas instead of replacing it, so the
                 // native surface, its viewport and its navigation proxy stay
                 // mounted while a panel is open. 文字 is one of them: it sits in
                 // the same inspector slot as 滤镜/校正, not in a card of its own.
                 if showAI {
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
+                    // The card is pinned to the bottom via a bottom-aligned
+                    // frame instead of a Spacer-filled full-screen sheet: on
+                    // CrossSwift/Android a full-screen container hit-tests and
+                    // swallows the canvas drag that rect/lasso need. Detection
+                    // mode keeps the tint; draw methods drop it so the canvas
+                    // above the card stays directly touchable.
+                    VStack {
+                        if selectionMethod == "ai" {
+                            Color.black.opacity(0.24)
+                                .allowsHitTesting(false)
+                        }
                         AIPanel(close: {
                             guardPanelTap()
                             showAI = false
@@ -1465,15 +1646,23 @@ struct PhotoCraftDemoView: View {
                             aiPoints = points
                         }, onSelectionChanged: { active in
                             selectionActive = active
-                        })
+                        }, method: selectionMethod,
+                           feather: selectionFeather,
+                           hasSelection: selectionActive,
+                           onFeather: { selectionFeather = $0 },
+                           onApplyFeather: { applyFeatherToSelection() },
+                           onInvert: { runSelectionOp("select.inverse") },
+                           onSelectAll: { runSelectionOp("select.all") },
+                           modifyRadius: selectionModifyRadius,
+                           onModifyRadius: { selectionModifyRadius = $0 },
+                           onModify: { applySelectionModify($0) })
                         .frame(maxWidth: 560, maxHeight: 420)
                         .background(MobileStyle.chrome)
                         .clipShape(RoundedRectangle(cornerRadius: MobileStyle.cornerRadius))
                         .padding(.horizontal, 12)
                         .padding(.bottom, 68)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.black.opacity(0.24))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .environment(\.colorScheme, .dark)
                 }
                 if showHistory {
@@ -1834,6 +2023,27 @@ struct PhotoCraftDemoView: View {
                         .gesture(
                         DragGesture(minimumDistance: 2)
                             .onChanged { value in
+                                if showAI, selectionMethod != "ai" {
+                                    if selectionDragStart == nil {
+                                        selectionDragStart = value.startLocation
+                                        selectionDragRect = .zero
+                                        selectionDragPoints = [value.startLocation]
+                                    }
+                                    if selectionMethod == "rect" {
+                                        selectionDragRect = CGRect(
+                                            x: min(value.startLocation.x, value.location.x),
+                                            y: min(value.startLocation.y, value.location.y),
+                                            width: abs(value.location.x - value.startLocation.x),
+                                            height: abs(value.location.y - value.startLocation.y))
+                                    } else {
+                                        let last = selectionDragPoints.last ?? value.startLocation
+                                        if hypot(value.location.x - last.x,
+                                                 value.location.y - last.y) >= 3 {
+                                            selectionDragPoints.append(value.location)
+                                        }
+                                    }
+                                    return
+                                }
                                 if cropMode {
                                     let bounds = cropBounds
                                     if cropInteraction.isIdle {
@@ -1864,6 +2074,10 @@ struct PhotoCraftDemoView: View {
                             }
                             .onEnded { _ in
                                 dragging = false
+                                if showAI, selectionMethod != "ai" {
+                                    commitDrawnSelection()
+                                    return
+                                }
                                 if moveMode {
                                     moveReady = false
                                     refreshLayers()
@@ -1877,15 +2091,26 @@ struct PhotoCraftDemoView: View {
                                 }
                             }
                         )
-                    if let transform = aiTransform, !aiBoxes.isEmpty {
-                        AIBoxOverlay(boxes: aiBoxes, transform: transform)
+                    // Detection results stay on the canvas while the panel is
+                    // shut, the way the iOS reference shows them: the panel is
+                    // for choosing a region, the boxes are the chosen answer.
+                    if !aiBoxes.isEmpty && !showAI && !selectionActive && !cropMode {
+                        AIBoxOverlay(boxes: aiBoxes)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .allowsHitTesting(false)
                     }
-                    if let transform = aiTransform, !aiPoints.isEmpty {
-                        AIPoseOverlay(points: aiPoints, transform: transform)
+                    if !aiPoints.isEmpty && !showAI && !cropMode {
+                        AIPoseOverlay(points: aiPoints)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .allowsHitTesting(false)
+                    }
+                    if showAI, selectionMethod != "ai" {
+                        SelectionOutlineView(shape: selectionShape,
+                                             bounds: selectionBounds,
+                                             dragRect: selectionDragStart != nil && selectionMethod == "rect"
+                                                 ? selectionDragRect : nil,
+                                             dragPoints: selectionDragStart != nil && selectionMethod == "lasso"
+                                                 ? selectionDragPoints : [],
+                                             revision: selectionRevision)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     if cropMode {
                         CropOverlay(rect: cropViewRect, sizeText: cropSizeText)
@@ -1913,7 +2138,7 @@ struct PhotoCraftDemoView: View {
                     close: footClose,
                     doneLabel: footDoneLabel,
                     done: footDone,
-                    doneEnabled: cropMode ? cropCanApply : true,
+                    doneEnabled: showAI ? selectionActive : (cropMode ? cropCanApply : true),
                     caption: footCaption,
                     entries: footEntries,
                     selectedEntry: footEntrySelection,
@@ -1930,7 +2155,7 @@ struct PhotoCraftDemoView: View {
     }
 
     private var isEditSession: Bool {
-        showAdjust || cropMode || showLayers || showTransform || moveMode || showDesktopTool || showText
+        showAdjust || cropMode || showLayers || showTransform || moveMode || showDesktopTool || showText || showAI
     }
 
     private var cropCanApply: Bool {
@@ -1942,6 +2167,7 @@ struct PhotoCraftDemoView: View {
         if showDesktopTool { return DesktopTool.allCases.map { EditorGroupEntry(title: $0.shortTitle) } }
         if cropMode || showTransform { return EditorGroup.edit.entries }
         if showAdjust { return EditorGroup.color.entries }
+        if showAI { return EditorGroup.selection.entries }
         return []
     }
 
@@ -1949,6 +2175,7 @@ struct PhotoCraftDemoView: View {
         if showDesktopTool { return DesktopTool.allCases.firstIndex(of: desktopTool) }
         if cropMode { return 0 }
         if showTransform { return 1 }
+        if showAI { return ["ai", "rect", "lasso"].firstIndex(of: selectionMethod) }
         if showAdjust {
             switch adjustCategory {
             case .light: return 0
@@ -1963,6 +2190,11 @@ struct PhotoCraftDemoView: View {
     private func selectFootEntry(_ index: Int) {
         if showDesktopTool {
             if index < DesktopTool.allCases.count { desktopTool = DesktopTool.allCases[index] }
+            return
+        }
+        if showAI {
+            let methods = ["ai", "rect", "lasso"]
+            if index < methods.count { selectionMethod = methods[index] }
             return
         }
         if cropMode || showTransform {
@@ -2011,6 +2243,7 @@ struct PhotoCraftDemoView: View {
         case .selection:
             dismissPanels()
             refreshLayers()
+            selectionMethod = "ai"
             showAI = true
         case .color:
             refreshLayers()
@@ -2031,8 +2264,108 @@ struct PhotoCraftDemoView: View {
             pc_engine_string_free(reply)
         }
         selectionActive = false
+        selectionShape = nil
+        selectionBounds = nil
+        selectionRevision += 1
         sharedCanvas.noteDocumentChanged()
         sharedCanvas.presentDocument(previewLongEdge: 1024)
+    }
+
+    /// Commits the in-progress rect or lasso drag as one engine selection, in
+    /// document pixels with the panel's feather, then reads the state back.
+    @MainActor
+    private func commitDrawnSelection() {
+        defer {
+            selectionDragStart = nil
+            selectionDragRect = .zero
+            selectionDragPoints = []
+        }
+        guard let transform = ViewTransform.load() else { return }
+        let pointScale = sharedCanvas.pixelScale
+        let docBounds = CGRect(x: 0, y: 0, width: transform.docWidth, height: transform.docHeight)
+        if selectionMethod == "rect" {
+            guard selectionDragRect.width >= 8, selectionDragRect.height >= 8 else { return }
+            let doc = transform.documentRect(viewRect: selectionDragRect, pointScale: pointScale)
+                .intersection(docBounds)
+            guard doc.width >= 2, doc.height >= 2 else { return }
+            let params = String(
+                format: "{\"x\":%.2f,\"y\":%.2f,\"width\":%.2f,\"height\":%.2f,\"feather\":%.2f}",
+                doc.minX, doc.minY, doc.width, doc.height, selectionFeather)
+            guard runSelectionCommand("select.rect", params) else { return }
+            selectionShape = .rect(doc)
+            selectionBounds = doc
+        } else {
+            let points = selectionDragPoints.map {
+                transform.documentPoint($0, pointScale: pointScale)
+            }
+            guard points.count >= 3 else { return }
+            let list = points.map { String(format: "[%.2f,%.2f]", $0.x, $0.y) }
+                .joined(separator: ",")
+            let params = "{\"points\":[\(list)],\"feather\":\(String(format: "%.2f", selectionFeather))}"
+            guard runSelectionCommand("select.lasso", params) else { return }
+            selectionShape = .polygon(points)
+            let xs = points.map(\.x)
+            let ys = points.map(\.y)
+            selectionBounds = CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0,
+                                     width: (xs.max() ?? 0) - (xs.min() ?? 0),
+                                     height: (ys.max() ?? 0) - (ys.min() ?? 0))
+        }
+        selectionRevision += 1
+        selectionActive = true
+        refreshSelectionState()
+    }
+
+    private func runSelectionCommand(_ id: String, _ params: String) -> Bool {
+        (executeFull(id, params) ?? "").contains("\"ok\":true")
+    }
+
+    /// Whole-selection ops change the shape beyond what the outline knows, so
+    /// it falls back to the bounds the engine reports.
+    private func runSelectionOp(_ id: String) {
+        _ = executeFull(id, "{}")
+        selectionShape = nil
+        refreshSelectionState()
+    }
+
+    private func applyFeatherToSelection() {
+        guard selectionActive else { return }
+        let radius = max(0.1, selectionFeather)
+        _ = executeFull("select.modify.feather",
+                        String(format: "{\"radius\":%.2f}", radius))
+        selectionShape = nil
+        refreshSelectionState()
+    }
+
+    /// The reference editor's "选区范围" step: expand / contract / smooth /
+    /// border all run the engine's `select.modify.*` family on the live scope.
+    /// One tap is one undoable step; the outline falls back to the bounds the
+    /// engine reports because the shape is no longer one we drew ourselves.
+    private func applySelectionModify(_ op: String) {
+        guard selectionActive else { return }
+        let radius = max(1, selectionModifyRadius.rounded())
+        _ = executeFull("select.modify.\(op)",
+                        String(format: "{\"radius\":%.0f}", radius))
+        selectionShape = nil
+        refreshSelectionState()
+    }
+
+    /// Reads `hasSelection` back from the engine after a commit/op so the
+    /// scope chip and the method row follow the real document state.
+    private func refreshSelectionState() {
+        guard let reply = executeFull("document.inspect", "{}"),
+              let data = reply.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let result = root["result"] as? [String: Any] else { return }
+        let has = result["hasSelection"] as? Bool ?? false
+        selectionActive = has
+        if has, let box = result["selectionBounds"] as? [NSNumber], box.count == 4 {
+            selectionBounds = CGRect(x: box[0].doubleValue, y: box[1].doubleValue,
+                                     width: box[2].doubleValue, height: box[3].doubleValue)
+        } else if !has {
+            selectionBounds = nil
+            selectionShape = nil
+        }
+        selectionRevision += 1
     }
 
     private func openLayersFromTopBar() {
@@ -2048,7 +2381,12 @@ struct PhotoCraftDemoView: View {
     }
 
     private func footClose() {
-        if moveMode {
+        if showAI {
+            // ✕ ends the scope, not just the panel: a selection that stayed
+            // after a panel closed would still mask the next edit.
+            clearSelection()
+            showAI = false
+        } else if moveMode {
             moveMode = false
             engineStatus = "移动关闭"
         } else if cropMode {
@@ -2063,6 +2401,7 @@ struct PhotoCraftDemoView: View {
     }
 
     private var footCloseLabel: String {
+        if showAI { return selectionActive ? "清除选区" : "关闭选区" }
         if moveMode { return "退出移动" }
         if cropMode { return "取消" }
         if showAdjust { return "收起" }
@@ -2081,6 +2420,7 @@ struct PhotoCraftDemoView: View {
     }
 
     private var footDoneLabel: String? {
+        if showAI { return "保留选区" }
         if cropMode { return "应用裁切" }
         if showAdjust { return "完成调整" }
         if showTransform { return "应用变换" }
@@ -2088,6 +2428,7 @@ struct PhotoCraftDemoView: View {
     }
 
     private var footDone: (() -> Void)? {
+        if showAI { return { showAI = false } }
         if cropMode { return { applyCrop() } }
         if showAdjust { return { closeAdjust(revert: false) } }
         if showTransform {
@@ -2106,9 +2447,6 @@ struct PhotoCraftDemoView: View {
         }
         if !aiPoints.isEmpty {
             text += " · \(aiPoints.count) points"
-        }
-        if aiTransform == nil && !aiBoxes.isEmpty {
-            text += " · \(ViewTransform.lastError)"
         }
         return text
     }
@@ -2831,5 +3169,82 @@ public func photocraftHarmonyCreate(_ rootPath: UnsafePointer<CChar>?) -> Int64 
     androidNavigation.hasSession = false
     androidBatch.outputRoot = library.root.appendingPathComponent("BatchResults").path
     return HarmonySurfaceHost.retain(root: AnyView(PhotoCraftDemoView(library: library)))
+}
+
+/// Shared session transition for host-owned fd pickers. Mirrors the Android
+/// `nativePickedDocumentFd` path: the file-level cdecl cannot reach the view's
+/// instance method, but both hosts drive the same global navigation state.
+@MainActor
+private func finishHostPickedDocument(_ result: Int32) -> Int32 {
+    guard result == 0 else { return result }
+    androidNavigation.projectPath = nil
+    androidNavigation.editing = true
+    androidNavigation.hasSession = true
+    sharedCanvas.noteDocumentChanged()
+    sharedCanvas.presentDocument()
+    return 0
+}
+
+/// Harmony's picker hands over a readable descriptor for a `.pcraft` project.
+/// The engine duplicates the fd, so ArkUI closes its own immediately after
+/// this returns.
+@MainActor
+@_cdecl("photocraftHarmonyPickedDocument")
+public func photocraftHarmonyPickedDocument(_ fd: Int32) -> Int32 {
+    guard fd >= 0, sharedCanvas.ensureDocument() else { return -1 }
+    return finishHostPickedDocument(pc_engine_open_pcraft_fd(fd))
+}
+
+/// Harmony's picker hands over a readable descriptor for a photo or PSD. The
+/// engine imports synchronously through a duplicate; no invented filesystem
+/// path is passed to the shared UI.
+@MainActor
+@_cdecl("photocraftHarmonyPickedImage")
+public func photocraftHarmonyPickedImage(_ fd: Int32) -> Int32 {
+    guard fd >= 0, sharedCanvas.ensureDocument() else { return -1 }
+    return finishHostPickedDocument(pc_engine_import_fd(fd))
+}
+
+/// Harmony's multi-select picker hands over app-owned copies as a JSON list.
+/// This is the same result shape Kotlin delivers to `nativeBatchPicked`, so the
+/// library and batch panels keep one code path on every host.
+@MainActor
+@_cdecl("photocraftHarmonyPickedBatch")
+public func photocraftHarmonyPickedBatch(_ payload: UnsafePointer<CChar>?) -> Int32 {
+    guard let payload else { return -1 }
+    guard let data = String(cString: payload).data(using: .utf8),
+          let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let paths = value["paths"] as? [String] else {
+        androidBatch.receive([], error: "Cannot read the selected photo list.")
+        return -1
+    }
+    if value["library"] as? Bool == true {
+        androidLibrary?.importing = false
+        androidLibrary?.add(paths)
+        if let error = value["error"] as? String, !error.isEmpty { androidLibrary?.error = error }
+    } else {
+        androidBatch.outputRoot = value["output"] as? String ?? androidBatch.outputRoot
+        androidBatch.receive(paths, error: value["error"] as? String ?? "")
+    }
+    return 0
+}
+
+/// A picked camera-roll photo becomes a layer on the open document, never a
+/// replacement document: the camera panel sits over an edited project.
+@MainActor
+@_cdecl("photocraftHarmonyPickedPhotoLayer")
+public func photocraftHarmonyPickedPhotoLayer(_ path: UnsafePointer<CChar>?) -> Int32 {
+    guard let path else { return -1 }
+    let value = ["path": String(cString: path)]
+    guard let data = try? JSONSerialization.data(withJSONObject: value),
+          let params = String(data: data, encoding: .utf8) else { return -1 }
+    guard let reply = params.withCString({ json in
+        "file.placeEmbedded".withCString { id in pc_engine_execute(id, json) }
+    }) else { return -1 }
+    defer { pc_engine_string_free(reply) }
+    guard String(cString: reply).contains("\"ok\":true") else { return -1 }
+    sharedCanvas.noteDocumentChanged()
+    sharedCanvas.presentDocument()
+    return 0
 }
 #endif

@@ -404,6 +404,8 @@ struct ContentView: View {
     /// "ai", "rect" or "lasso": the 选区 method the canvas is armed with.
     @State private var selectionMethod = "ai"
     @State private var selectionFeather: Double = 0
+    /// Radius in document pixels for `select.modify.*` on the live selection.
+    @State private var selectionModifyRadius: Double = 8
     /// The last drawn selection in document pixels, for the outline. Bounds
     /// from `document.inspect` stand in when the exact shape is unknown (an AI
     /// mask, an inverse, an undo).
@@ -1923,7 +1925,10 @@ struct ContentView: View {
             onFeather: { selectionFeather = $0 },
             onApplyFeather: { applyFeatherToSelection() },
             onInvert: { runSelectionOp("select.inverse") },
-            onSelectAll: { runSelectionOp("select.all") }
+            onSelectAll: { runSelectionOp("select.all") },
+            modifyRadius: selectionModifyRadius,
+            onModifyRadius: { selectionModifyRadius = $0 },
+            onModify: { applySelectionModify($0) }
         )
     }
 
@@ -2037,6 +2042,21 @@ struct ContentView: View {
         _ = canvas.runRaw("select.modify.feather",
                           String(format: "{\"radius\":%.2f}", radius))
         selectionShape = nil
+        refreshSelectionState()
+    }
+
+    /// The reference editor's "选区范围" step: expand / contract / smooth /
+    /// border run the engine's `select.modify.*` family on the live scope.
+    /// One tap is one undoable step; the outline falls back to the bounds the
+    /// engine reports because the shape is no longer one we drew ourselves.
+    private func applySelectionModify(_ op: String) {
+        guard selectionActive else { return }
+        let radius = max(1, selectionModifyRadius.rounded())
+        _ = canvas.runRaw("select.modify.\(op)",
+                          String(format: "{\"radius\":%.0f}", radius))
+        selectionShape = nil
+        // 反选/全选 no longer match any detected row.
+        ai.forgetSelection()
         refreshSelectionState()
     }
 

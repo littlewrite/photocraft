@@ -164,6 +164,13 @@ public struct SelectionPanel: View {
     public var onApplyFeather: () -> Void = {}
     public var onInvert: () -> Void = {}
     public var onSelectAll: () -> Void = {}
+    /// Radius in document pixels for the whole-selection modify ops. The row
+    /// reads it from the host so the sheet and the engine agree on one value.
+    public var modifyRadius: Double = 8
+    public var onModifyRadius: (Double) -> Void = { _ in }
+    /// One of "expand" / "contract" / "smooth" / "border": the engine's
+    /// `select.modify.*` family, run against the live document selection.
+    public var onModify: (String) -> Void = { _ in }
 
     public init(snapshot: AISnapshot, maskApplied: Bool, selectionApplied: Bool,
                 selectedRegion: Int?,
@@ -180,7 +187,10 @@ public struct SelectionPanel: View {
                 onFeather: @escaping (Double) -> Void = { _ in },
                 onApplyFeather: @escaping () -> Void = {},
                 onInvert: @escaping () -> Void = {},
-                onSelectAll: @escaping () -> Void = {}) {
+                onSelectAll: @escaping () -> Void = {},
+                modifyRadius: Double = 8,
+                onModifyRadius: @escaping (Double) -> Void = { _ in },
+                onModify: @escaping (String) -> Void = { _ in }) {
         self.snapshot = snapshot
         self.maskApplied = maskApplied
         self.selectionApplied = selectionApplied
@@ -199,6 +209,9 @@ public struct SelectionPanel: View {
         self.onApplyFeather = onApplyFeather
         self.onInvert = onInvert
         self.onSelectAll = onSelectAll
+        self.modifyRadius = modifyRadius
+        self.onModifyRadius = onModifyRadius
+        self.onModify = onModify
     }
 
     private var scopeActive: Bool {
@@ -331,13 +344,25 @@ public struct SelectionPanel: View {
                     .foregroundColor(MobileStyle.chromeSecondary)
             }
             .accessibilityIdentifier("ai.selection.active")
-            HStack(spacing: 6) {
+            PanelSliderRow(
+                title: "范围",
+                value: Binding(get: { modifyRadius }, set: { onModifyRadius($0) }),
+                range: 1...40,
+                step: 1,
+                text: "\(Int(modifyRadius.rounded())) px",
+                reset: { onModifyRadius(8) })
+            // One layer of whole-selection operations stays on one row and
+            // scrolls horizontally; the radius above is their parameter.
+            PanelStrip {
+                action("扩大") { onModify("expand") }
+                action("收缩") { onModify("contract") }
+                action("平滑") { onModify("smooth") }
+                action("描边") { onModify("border") }
                 action("反选") { onInvert() }
                 action("全选") { onSelectAll() }
                 if method != "ai", hasSelection {
                     action("羽化当前") { onApplyFeather() }
                 }
-                Spacer(minLength: 4)
                 action("清除选区") { onClearSelection() }
             }
         }
