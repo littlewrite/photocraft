@@ -23,6 +23,10 @@ TMPDIR=/tmp xcodebuild test \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
 
+To run a single case, use the full three-part identifier
+(`-only-testing:PhotoCraftUITests/PhotoCraftUITests/testRectSelectionDrawsScopeAndOutline`);
+the short `PhotoCraftUITests/testX` form silently executes **zero** tests.
+
 `TMPDIR=/tmp` is required on this Mac; without it ResultKit reports
 `mkstemp: No such file or directory` after a passing run (P-101).
 
@@ -45,6 +49,8 @@ TMPDIR=/tmp xcodebuild test \
 - `testRectSelectionDrawsScopeAndOutline` — 矩形 arms the canvas, a drag
   becomes `select.rect`, the dashed outline marks it, and 保留选区 keeps the
   chip until 清除选区.
+- `testSelectionRangeRowRunsModifiers` — 选区范围 row: 扩大/收缩/平滑/描边/
+  反选/全选 all run on the committed scope and leave it selectable.
 - `testLightFixAutoActionApplies` — 光线矫正 runs the desktop auto-tone
   command as one step and names it in the panel status.
 - `testEditorChromeAndLayers` — all toolbar controls and the seven-layer
@@ -68,9 +74,11 @@ TMPDIR=/tmp xcodebuild test \
 - `testCropAppliesAndUndoRestoresDocumentSize` — crop changes the visible
   document dimensions and Undo restores them, without debug-output labels.
 
-`adjust-photo` reads `Documents/test-face.jpg` from the app container. It is a
-local, uncommitted 20 MP test photo; seed it once per install or the two large
-photo flows fail with `import failed`.
+`adjust-photo`, `ai-photo` and `ai-region` all read `Documents/test-face.jpg`
+from the app container. It is a local, uncommitted 20 MP test photo; seed it
+once per simulator/install, or the large-photo flows fail with `import failed`
+and the AI flow reports no face result. Reinstalling the app does not copy it
+back — check the container after `simctl install`.
 
 The app actions used by the tests live in
 `mobile/ios/Sources/PhotoCraftIOSDemo.swift`: `adjust-photo`, `camera`,

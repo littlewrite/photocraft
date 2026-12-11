@@ -966,6 +966,37 @@ final class PhotoCraftUITests: XCTestCase {
         XCTAssertFalse(outline.exists, "clearing must drop the outline")
     }
 
+    /// The 选区范围 row is shared with Android/Harmony: radius plus the six
+    /// whole-selection ops. Each op must run on iOS with the live engine and
+    /// keep a scope the next edit can use.
+    func testSelectionRangeRowRunsModifiers() throws {
+        let app = launch("studio")
+        XCTAssertTrue(app.buttons["选区"].waitForExistence(timeout: 20))
+        app.buttons["选区"].tap()
+        app.buttons["矩形"].tap()
+        let canvas = app.images["editor.canvas"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 5))
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.22))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.42))
+        start.press(forDuration: 0.15, thenDragTo: end)
+        XCTAssertTrue(app.buttons["清除选区"].waitForExistence(timeout: 10),
+                      "the drag did not establish a scope")
+        if !app.staticTexts["范围"].waitForExistence(timeout: 5) {
+            print("---- selection texts ----")
+            print(app.staticTexts.allElementsBoundByIndex.map(\.label))
+            print("---- selection sliders ----")
+            print(app.sliders.allElementsBoundByIndex.map(\.label))
+            XCTFail("选区范围 slider missing")
+        }
+        for title in ["扩大", "收缩", "平滑", "描边", "反选", "全选"] {
+            let button = app.buttons[title]
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "missing \(title)")
+            button.tap()
+            XCTAssertTrue(app.buttons["清除选区"].waitForExistence(timeout: 5),
+                          "\(title) must leave a selection")
+        }
+    }
+
     /// The lasso commits a polygon through the same path the drag feeds:
     /// `select.lasso` becomes the scope and the outline follows its vertices.
     func testLassoSelectionCommitsPolygon() throws {
