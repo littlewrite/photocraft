@@ -28,7 +28,14 @@ struct AdaptiveWorkspace<Canvas: View, Inspector: View>: View {
                 canvas
                     .frame(width: layout.canvas.width, height: layout.canvas.height)
                     .clipped()
-                    .allowsHitTesting(layout.placement != .overlay)
+                    // While an inspector is open the canvas must stop taking
+                    // hits. On the Apple hosts the top-most panel already wins
+                    // hit-testing, but the ArkUI host maps every node to
+                    // HitTestMode.Transparent, so a drag on a slider or a
+                    // scrolling layer list also reaches the canvas drag area
+                    // underneath and pans the document. Fold the panel state
+                    // into the canvas so both hosts agree.
+                    .allowsHitTesting(layout.placement != .overlay && !showsInspector)
                     .accessibilityHidden(layout.placement == .overlay)
                     .offset(x: layout.canvas.minX, y: layout.canvas.minY)
                 inspector

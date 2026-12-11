@@ -2029,6 +2029,12 @@ struct PhotoCraftDemoView: View {
                 ZStack {
                     AndroidNativeSurface(token: sharedCanvas.token, active: true, revision: revision)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // With an inspector open the panel sits over the canvas,
+                        // but on the ArkUI host every node is HitTestMode.Transparent
+                        // so a drag on a slider or the layer list also reaches this
+                        // gesture and pans the document. Unmount the drag action
+                        // for those states; rect/lasso drawing, crop and move are
+                        // not inspectors and keep their canvas gesture.
                         .gesture(
                         DragGesture(minimumDistance: 2)
                             .onChanged { value in
@@ -2099,7 +2105,7 @@ struct PhotoCraftDemoView: View {
                                     }
                                 }
                             }
-                        )
+                        , isEnabled: !inspectorTakesCanvas)
                     // Detection results stay on the canvas while the panel is
                     // shut, the way the iOS reference shows them: the panel is
                     // for choosing a region, the boxes are the chosen answer.
@@ -2168,6 +2174,13 @@ struct PhotoCraftDemoView: View {
 
     private var isEditSession: Bool {
         showAdjust || cropMode || showLayers || showTransform || moveMode || showDesktopTool || showText || showAI
+    }
+
+    /// True while a panel covers the canvas and the canvas must not pan. Kept
+    /// separate from `isEditSession`: AI (rect/lasso), crop and move are edits
+    /// that deliberately work by dragging on the canvas, so they keep it.
+    private var inspectorTakesCanvas: Bool {
+        showLayers || showAdjust || showTransform || showDesktopTool || showText
     }
 
     private var cropCanApply: Bool {

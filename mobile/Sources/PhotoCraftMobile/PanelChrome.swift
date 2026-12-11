@@ -87,7 +87,10 @@ struct PanelTile: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
+        // Keep disabled entries legible on the dark chrome. 0.4 of an already
+        // mid-grey secondary reads as invisible on Android/Harmony, so the
+        // row looked like it was missing icons rather than showing locked ones.
+        .opacity(isEnabled ? 1 : 0.62)
         .accessibilityLabel(title)
         .accessibilityValue(isEnabled ? (isSelected ? "Selected" : "") : "不可用")
     }
@@ -154,6 +157,10 @@ struct PanelSliderRow: View {
             Slider(value: $value, in: range, step: step, onEditingChanged: { editing in
                 onEditingChanged?(editing)
             })
+            // Let the track fill the row. The CrossSwift Slider has a 120 pt
+            // minimum but no maximum, so without this it keeps its ideal width
+            // and leaves a gap before the readout on Android/Harmony.
+            .frame(maxWidth: .infinity)
             .tint(MobileStyle.accent)
             Text(text)
                 .font(.system(size: 11).monospacedDigit())
