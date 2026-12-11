@@ -8,7 +8,6 @@ import nativeApp from 'libentry.so';
 const PLUGIN_TAG: string = 'PhotoCraftSwift';
 
 export default class EntryAbility extends UIAbility {
-  private swiftShell: boolean = false;
   private picking: boolean = false;
 
   onCreate(want: Want): void {
@@ -29,9 +28,9 @@ export default class EntryAbility extends UIAbility {
       void this.pickAndOpen(what);
       return true;
     });
-    // `--ps shell true` opens the shared SwiftUI tree. The ArkUI editor stays
-    // the default page until the panels are replaced one by one.
-    this.swiftShell = want.parameters?.['shell'] === 'true';
+    // The shared SwiftUI tree is the only editor now; `want` is kept in the
+    // signature for the UIAbility lifecycle. The old `--ps shell true`
+    // launch flag is a no-op and still opens the same page.
   }
 
   /// A picker URI is not a filesystem path. Copy the bytes into the app's own
@@ -134,6 +133,6 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
-    windowStage.loadContent(this.swiftShell ? 'pages/SwiftShell' : 'pages/Index');
+    windowStage.loadContent('pages/SwiftShell');
   }
 }
