@@ -1,0 +1,150 @@
+# 输入框与滑块的跨端一致性：其他框架怎么做，我们该怎么做
+
+**状态：** 调研 + 决策建议（2026-12-12）
+**范围：** CrossSwift 共享 SwiftUI 树在 iOS / Android / 鸿蒙上的 TextField、Slider 及派生控件
+**结论先行：** 文本输入保留原生控件（这是唯一正确解），但把"外框/占位符/尺寸"收回到共享层；滑块改为共享自绘；禁用态、占位符、IME 三处按本文的常量与规则统一。
+
+---
+
+## 1. 问题是什么
+
+同一份 SwiftUI 源码，在三个宿主上落到三种完全不同的控件实现：
+
+| | iOS | Android | 鸿蒙 |
+|---|---|---|---|
+| 文本输入 | `UITextField`/`UITextView` | `BasicTextField`/`OutlinedTextField`（Compose） | `TextInput`（ArkUI） |
+| 滑块 | `UISlider` | Compose `Slider`（Material） | ArkUI `Slider` |
+| 高度 | 内容决定（约 20–36pt） | Material 触控目标 56dp | 40vp 默认 |
+| 占位符 | `secondaryLabel` | 由主题 `onSurfaceVariant` 决定 | 主题色 |
+| 光标/选择手柄 | 系统 | Compose 自绘 | 系统 |
+
+三端"看起来不一样"不是 bug，是三个平台各自的设计语言。真正的问题是：**我们把"平台语言"和"产品语言"混在了一个控件里**——外框、留白、字号来自产品，光标、IME、选择来自平台，两边都没有对尺寸和颜色的最终决定权。
+
+---
+
+## 2. 其他框架的选择
+
+### 2.1 React Native：原生控件，样式交给业务
+
+- `TextInput` 是 host component：iOS 映射 `UITextField`/`UITextView`，Android 映射 `AppCompatEditText`；Fabric 之后挂载与布局同步，但文本状态仍是"原生先显示、JS 再回写"的受控模型。
+- 框架不承诺三端一致：占位符颜色、下划线、内边距、键盘避让都要业务按平台写（`underlineColorAndroid`、`placeholderTextColor`、`KeyboardAvoidingView` 这些 API 的存在本身就是证据）。
+- `Slider` 早已不在 core，社区包分别包 `UISlider` 与 `SeekBar`，外观完全跟随系统。
+
+**代价：** 一致性靠人肉 if/else；**收益：** 输入法、选择、无障碍、触觉永远是系统级正确。
+
+### 2.2 Compose Multiplatform：自绘，输入在追赶原生
+
+- 除文本输入外全部 Skia 自绘，1.11 起并发渲染默认开启（渲染在独立线程），动画与列表性能接近原生。
+- 文本输入长期是自绘：光标移动、选择手柄、上下文菜单（自动填充/翻译/查询）都比系统弱。1.11 才提供**实验性、基于 UIView 的原生输入**作为可选项——官方的说法是"想要最原生的手感就 opt-in"。
+- 换言之：**连最坚定的自绘派，最后也把输入框交回给系统。**
+
+### 2.3 Lynx（字节）：布局统一，控件原生
+
+- 内置 `input` 元素在各端映射到原生输入控件（Android `AppCompatEditText`、iOS `UITextField`、鸿蒙 `TextInput`）。
+- 自定义元素继承 `UIBase`，需要参与测量时实现 `ShadowNode.measure`；布局由 Lynx 引擎算，绘制交给原生。
+- 因此 Lynx 的一致性是"布局一致"，不是"像素一致"。
+
+### 2.4 Kuikly（腾讯）：分级——原子原生、高阶自实现、平台特效原生
+
+- 两棵树：DSL 树直接映射成 Native 渲染树（没有虚拟 DOM 的第三棵），增删改指令驱动原生。
+- 只有 `Text`、`Image`、`Input`、`ScrollView` 等极少数原子放原生；**约 60% 的高阶组件（List、Slider、Switch、DatePicker、Waterfall…）在 Kotlin 层重写**，做法是"照着原生实现原理再写一遍"。
+- iOS 26 的液态玻璃 Slider/Switch 反过来在渲染层加平台专属组件，用 `enableGlassEffect(true)` 一个开关切过去。
+- 布局用 Yoga（Flexbox），绘制原生。
+
+**这就是和我们最接近的模型：控件按"原子性"分级，而不是按框架统一。**
+
+### 2.5 对比
+
+| 路线 | 代表 | 一致性 | 输入体验 | 性能 | 包体 |
+|---|---|---|---|---|---|
+| 全原生控件 | RN、Lynx | 低（布局一致，像素不一致） | 最好 | 最好 | 最小 |
+| 全自绘 | CMP、Flutter | 最高 | 追赶原生（CMP 1.11 才补） | 好（独立渲染线程） | 较大 |
+| 分级混合 | Kuikly、**CrossSwift** | 可控（共享层定产品语言） | 原生 | 好（只有原子跨桥） | 中 |
+
+---
+
+## 3. 我们的方案
+
+CrossSwift 已经是分级模型：画布是原生 GPU 表面，控件是原生原子，其余是共享 SwiftUI 组合。要做的是把"分级线"画清楚，并且让共享层对**尺寸和颜色**有最终决定权。
+
+### 3.1 控件契约（四原子 + 共享组合）
+
+| 层 | 内容 | 谁负责 |
+|---|---|---|
+| 原子（原生） | 文本输入、滑块手势、开关、滚动 | 宿主：IME、选择、光标、无障碍、触觉 |
+| 外框（共享） | 背景、圆角、描边、占位符、内边距 | 共享 SwiftUI：颜色与尺寸的唯一来源 |
+| 组合（共享） | 参数行、瓦片、分类条、底栏、面板 | 共享 SwiftUI |
+| 画布（原生） | 图像合成与显示 | 引擎 + 原生 surface |
+
+规则：
+
+1. 原子只画"内容"（文字 + 光标；轨道 + 拇指），不画产品外框。
+2. 原子必须服从共享布局给出的 frame；宿主不得用平台最小触控高度把 frame 顶出去（Android 的 56dp、鸿蒙的 40vp 都是这一类）。
+3. 平台最小触控目标用**透明命中区**补，不用可见外框补（Compose 可关掉 `minimumInteractiveComponentSize`，命中区由外层 `contentShape` 提供）。
+
+### 3.2 文本输入
+
+保留原生输入控件，理由是不可替代：IME 组合、光标、选择手柄、复制粘贴菜单、自动填充、无障碍朗读，自绘要各自实现一遍且永远落后一个系统版本。
+
+统一三件事：
+
+- **占位符**：用固定的 `secondaryLabel` 常量（深色 `#9A9AA0` / 浅色 `#6C6C72`），不要用"字段文字色 × 0.5"——叠乘后的实际对比度不可控（实测在深色面板上只有 1.1:1）。
+- **高度**：由行数与字号决定，单行 32–36、两行 52–56；不写死 56dp。
+- **外框**：`.plain` 时只有容器底色，不加 Material 描边；默认样式才用平台外框（Material/iOS 各自语言），并且主题必须按**树里解析出的 colorScheme** 播种，不读系统设置。
+
+### 3.3 滑块
+
+两条路，建议选 (a)：
+
+| | (a) 共享自绘轨道 + 拇指 | (b) 原生滑块 + 设计 token |
+|---|---|---|
+| 像素一致 | 完全一致 | 只能近似（Material 拇指 20dp、iOS 28pt、ArkUI 胶囊） |
+| 手势 | 共享 `DragGesture`，与画布手势同一套命中逻辑 | 平台各自处理 |
+| 性能 | 一条 Canvas + 一次重绘，最轻 | 原生视图 + 重组 |
+| 无障碍 | 需手写 `accessibilityValue`/`adjustable`（已具备） | 系统自带 |
+| 触觉 | 需宿主提供 | 系统自带 |
+
+产品面板（字号、亮度、饱和度）选 (a)：这些滑块外观由产品决定，且数量多、拖动频繁，自绘更便宜也更一致。系统设置类页面保留 (b)。
+
+### 3.4 禁用态
+
+禁用不是"消失"。`0.35 × #9E9E9E` 落在 `#101114` 上只有 1.7:1，实测效果是"这个按钮不存在"。规则：禁用态不低于 3:1（本次改为 0.55），并且仍然可被无障碍树读到（`accessibilityValue = "不可用"`）。
+
+### 3.5 IME
+
+三端统一为：**chrome 不动，底部 inset 增加，面板上移，画布缩小**。
+
+- Android：targetSdk 36 强制 edge-to-edge，`adjustResize` 不再改窗口大小，必须消费 `WindowInsets.ime`；否则系统直接 pan 整个窗口，顶栏被推到状态栏下面（本次实测）。
+- iOS：SwiftUI 的键盘避让本来就是"缩可用高度"。
+- 鸿蒙：ArkUI 默认避让模式同样是缩高度，不需要额外处理。
+
+---
+
+## 4. 性能
+
+| 环节 | 现状 | 风险 |
+|---|---|---|
+| 树 → 快照 | 只发 `full`/`delta`/`noop`，节点按 key 缓存，默认值不编码 | 低 |
+| 快照 → Compose | 每次 delta 都 `assembleList(rootOrder)` 全量装配一次 | 图层列表很长时是 O(n)；面板级别无感 |
+| 拖动滑块 | 每次值变化都走一次快照 + 重组 | 低（节点少），但要避免整棵树重建 |
+| 画布 | 原生 surface 直出，不经图片回传 | 低 |
+| 鸿蒙 ArkTS | 递归构树，深树有栈溢出风险（runtime probe 有 jscrash 记录） | 中，深层列表要注意 |
+
+测帧率的注意事项：本机 Android 模拟器是软件 GPU（`gfxinfo` 里 GPU 直方图出现 4950ms 桶），**不能用来评估真实帧率**；真机才有意义。iOS 无跨桥，鸿蒙只有 ArkTS 构树一层。
+
+---
+
+## 5. 待决策
+
+1. 滑块是否切到共享自绘 (a)？切换后与 iOS 系统滑块手感不同，需要产品确认。
+2. 默认样式输入框在 Android/鸿蒙是 56dp 高、iOS 约 36pt，是否统一压到 36/40？
+3. 文字工具默认字号 72 在 6000×4000 文档上只有约 13px（按画布缩放显示），是否改为按文档短边比例给默认值？
+
+---
+
+## 参考
+
+- React Native `TextInput`（host component、受控/非受控）与社区 `@react-native-community/slider`
+- Compose Multiplatform 1.11.0 发布说明（iOS 原生文本输入 experimental、并发渲染默认开启）
+- Lynx 文档：Custom Element（UIBase / ShadowNode measure）
+- Kuikly 架构：两棵树渲染、60% 高阶组件 Kotlin 重写、iOS 26 液态玻璃专属组件

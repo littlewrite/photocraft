@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -194,6 +195,7 @@ class PhotoCraftActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         showDebugControls = intent.getBooleanExtra("pcDebug", false)
         nativeAiBridgeInit()
+        backfillThumbnails()
         if (intent.getBooleanExtra("pcCapacityFlow", false)) {
             intent.removeExtra("pcCapacityFlow")
             runCapacityFlow(intent.getStringExtra("pcOpenPath") ?: "/data/local/tmp/capacity.pcraft")
@@ -215,6 +217,10 @@ class PhotoCraftActivity : ComponentActivity() {
                 BackHandler { if (!nativeNavigateBack()) finish() }
                 Surface(Modifier.fillMaxSize()) {
                     FoldSafeHost(this@PhotoCraftActivity) {
+                        // The manifest asks for adjustResize, so the window
+                        // itself shrinks for the keyboard. Reserving the inset
+                        // here as well subtracted it twice and squeezed the
+                        // panel to a third of its height.
                         Box(Modifier.fillMaxSize()) {
                             // CrossSwift measures its root inside safeDrawing already.
                             // Padding here would reserve the system bars a second time.
@@ -590,6 +596,30 @@ class PhotoCraftActivity : ComponentActivity() {
             Log.e("PhotoCraftPick", "pick failed", error)
             Toast.makeText(this, "无法读取文件", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /// The library shows a photo only when `<path>.thumb.jpg` exists. Rows
+    /// written by flows that never went through the picker copy (batch results,
+    /// older builds) kept a placeholder forever. Fill the gaps once per launch
+    /// on a worker; a failure leaves the row on its placeholder.
+    private fun backfillThumbnails() {
+        Thread {
+            try {
+                val index = File(filesDir, "library.json")
+                if (!index.exists()) return@Thread
+                val photos = org.json.JSONObject(index.readText()).optJSONArray("photos") ?: return@Thread
+                for (i in 0 until photos.length()) {
+                    val path = photos.optJSONObject(i)?.optString("path").orEmpty()
+                    if (path.isEmpty()) continue
+                    val file = File(path)
+                    if (!file.exists()) continue
+                    val thumb = File(path + ".thumb.jpg")
+                    if (!thumb.exists() || thumb.length() == 0L) makeThumbnail(file)
+                }
+            } catch (error: Exception) {
+                Log.w("PhotoCraftLibrary", "thumbnail backfill: ${error.message}")
+            }
+        }.start()
     }
 
     /** Bounded gallery preview, decoded on the picker-copy worker. */

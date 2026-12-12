@@ -1,18 +1,9 @@
 // libswiftCore.a in the Swift 6.4.2 Android SDK references
 // std::__ndk1::__hash_memory, but no released NDK libc++_shared exports it.
-// The function is the same cityhash helper libc++ uses for strings, so define
-// it here and link it into the Swift library. Remove once the NDK ships a
-// libc++ that exports this symbol.
-#include <cstddef>
-#include <__functional/hash.h>
-
-namespace std {
-inline namespace __ndk1 {
-size_t __hash_memory(const void* data, size_t size) noexcept {
-  return __murmur2_or_cityhash<size_t>()(data, size);
-}
-} // namespace __ndk1
-} // namespace std
+// CrossSwift's SwiftUIRuntime now defines it for Android
+// (AndroidLibCxxCompat.swift), so this file must not define it too: two
+// definitions are a duplicate-symbol link failure, not a fallback chain.
+// Everything below is the JNI half this archive still owns.
 
 // JNI helpers for the platform-service bridge. Kotlin passes a jstring path to
 // Swift; the Swift UI cannot call JNIEnv's function table directly, so these

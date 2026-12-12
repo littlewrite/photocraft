@@ -26,6 +26,14 @@ struct EditorBarIcon: View {
     var isEnabled = true
     var action: () -> Void
 
+    /// Hosts already fade a disabled glyph (Compose draws text at 0.4, ArkUI
+    /// at its own alpha), so a dim accent lost the shape entirely: an orange ✓
+    /// at 0.55 × 0.4 measured 1.6:1 and read as a missing button. A disabled
+    /// end turns white and keeps a measured 0.7 here, which lands at 3:1 on
+    /// the dark chrome and stays a visible "not yet".
+    private var resolvedTint: Color { isEnabled ? tint : Color(white: 1) }
+    private var resolvedOpacity: Double { isEnabled ? 1 : 0.7 }
+
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
@@ -34,10 +42,14 @@ struct EditorBarIcon: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundColor(tint)
+        .foregroundColor(resolvedTint)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.35)
+        // A disabled ✓ still has to be seen: at 0.35 a 0.62 grey over the
+        // #101114 chrome measured ~1.7:1 and read as a missing button, not a
+        // locked one.
+        .opacity(resolvedOpacity)
         .accessibilityLabel(label)
+        .accessibilityValue(isEnabled ? "" : "不可用")
         .accessibilityIdentifier(identifier)
     }
 }

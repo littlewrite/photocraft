@@ -85,7 +85,23 @@ final class MobileLibrary: ObservableObject {
         guard FileManager.default.fileExists(atPath: index.path) else { return }
         do {
             let saved = try JSONDecoder().decode(Index.self, from: Data(contentsOf: index))
-            photos = saved.photos.filter { FileManager.default.fileExists(atPath: $0.path) }
+            photos = saved.photos
+                .filter { FileManager.default.fileExists(atPath: $0.path) }
+                // A thumbnail is a file next to the photo, not a field the
+                // record has to carry: entries written before thumbnails
+                // existed (or by a host that only started writing them later)
+                // found one on disk but kept decoding nil and showed the
+                // placeholder forever. Resolve it from the path on every load.
+                .map { photo in
+                    var resolved = photo
+                    if resolved.thumbnail == nil {
+                        let candidate = photo.path + ".thumb.jpg"
+                        if FileManager.default.fileExists(atPath: candidate) {
+                            resolved.thumbnail = candidate
+                        }
+                    }
+                    return resolved
+                }
             projects = saved.projects.filter { FileManager.default.fileExists(atPath: $0.path) }
         } catch { self.error = "Cannot read the photo library: \(error.localizedDescription)" }
     }

@@ -2,6 +2,7 @@ import { common, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { fileIo, fileUri, picker } from '@kit.CoreFileKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
+import { image } from '@kit.ImageKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import nativeApp from 'libentry.so';
 
@@ -19,6 +20,7 @@ export default class EntryAbility extends UIAbility {
     // The shared tree keeps its project library under the ability's files
     // directory; the native host needs it before the page mounts.
     nativeApp.setAppDataDir(this.context.filesDir);
+    void this.backfillThumbnails();
     // The shared SwiftUI tree's `pc_ui_bridge_request` lands here. Answering
     // true means a picker was actually started; every other request keeps its
     // failure rather than claiming a dialog the user never saw.
@@ -115,6 +117,7 @@ export default class EntryAbility extends UIAbility {
       }
       if (what === 'photo-layer') {
         const path = await this.copyIntoApp(uris[0], 0);
+        await this.makeThumbnail(path);
         const code = nativeApp.pickedPhotoLayer(path);
         hilog.info(0x0000, PLUGIN_TAG, `picked photo layer: ${path} engine=${code}`);
         return;
@@ -122,7 +125,9 @@ export default class EntryAbility extends UIAbility {
 
       const paths: string[] = [];
       for (let i = 0; i < uris.length; i++) {
-        paths.push(await this.copyIntoApp(uris[i], i));
+        const path: string = await this.copyIntoApp(uris[i], i);
+        await this.makeThumbnail(path);
+        paths.push(path);
       }
       const payload = JSON.stringify({ paths: paths, library: what === 'library-select' });
       const code = nativeApp.pickedBatch(payload);
@@ -166,6 +171,73 @@ export default class EntryAbility extends UIAbility {
       hilog.info(0x0000, PLUGIN_TAG, `saved to gallery: ${targets[0]}`);
     } catch (error) {
       hilog.error(0x0000, PLUGIN_TAG, `save to gallery failed: ${JSON.stringify(error)}`);
+    }
+  }
+
+  /// The shared library lists a photo only when `<path>.thumb.jpg` exists, the
+  /// same contract iOS and Android satisfy when they import. Harmony used to
+  /// copy the bytes and stop, so every grid cell fell back to the placeholder.
+  /// Decode at a bounded size with ImageKit and write the JPEG beside the
+  /// original; a failure leaves the cell on its placeholder instead of blocking
+  /// the import.
+  private async makeThumbnail(path: string): Promise<void> {
+    const thumb: string = `${path}.thumb.jpg`;
+    if (fileIo.accessSync(thumb)) return;
+    let source: image.ImageSource | undefined;
+    try {
+      const input = await fileIo.open(path, fileIo.OpenMode.READ_ONLY);
+      try {
+        source = image.createImageSource(input.fd);
+        const info = await source.getImageInfo();
+        const width: number = info.size.width;
+        const height: number = info.size.height;
+        if (width <= 0 || height <= 0) return;
+        const scale: number = Math.max(width, height) > 512
+          ? 512 / Math.max(width, height) : 1;
+        const pixelMap = await source.createPixelMap({
+          desiredSize: {
+            width: Math.max(1, Math.round(width * scale)),
+            height: Math.max(1, Math.round(height * scale)),
+          },
+        });
+        try {
+          const packer = image.createImagePacker();
+          try {
+            const bytes = await packer.packing(pixelMap, { format: 'image/jpeg', quality: 82 });
+            const output = await fileIo.open(thumb,
+              fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+            try {
+              fileIo.writeSync(output.fd, bytes);
+            } finally {
+              fileIo.closeSync(output);
+            }
+          } finally {
+            await packer.release();
+          }
+        } finally {
+          await pixelMap.release();
+        }
+      } finally {
+        fileIo.closeSync(input);
+      }
+    } catch (error) {
+      hilog.warn(0x0000, PLUGIN_TAG, `thumbnail unavailable for ${path}: ${JSON.stringify(error)}`);
+    } finally {
+      if (source !== undefined) await source.release();
+    }
+  }
+
+  /// Photos imported before thumbnails existed keep their placeholder forever
+  /// otherwise; fill the gaps once per launch, off the picker path.
+  private async backfillThumbnails(): Promise<void> {
+    const dir: string = `${this.context.filesDir}/picked`;
+    try {
+      for (const name of fileIo.listFileSync(dir)) {
+        if (!name.endsWith('.jpg') || name.endsWith('.thumb.jpg')) continue;
+        await this.makeThumbnail(`${dir}/${name}`);
+      }
+    } catch (_) {
+      // No picked directory yet: nothing to backfill.
     }
   }
 
