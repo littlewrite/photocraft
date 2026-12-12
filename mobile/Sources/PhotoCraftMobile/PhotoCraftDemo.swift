@@ -2230,20 +2230,7 @@ struct PhotoCraftDemoView: View {
             }
 
             if isEditSession {
-                EditorEditHead(
-                    closeLabel: footCloseLabel,
-                    close: footClose,
-                    doneLabel: footDoneLabel,
-                    done: footDone,
-                    doneEnabled: showAI ? selectionActive
-                        : (cropMode ? cropCanApply
-                           : (showText
-                              ? !textDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                              : true)),
-                    caption: footCaption,
-                    entries: footEntries,
-                    selectedEntry: footEntrySelection,
-                    onSelectEntry: selectFootEntry)
+                EditorEditHead(model: footModel)
                     .disabled(canvas.editorCommandBusy)
             } else {
                 EditorToolBar(active: nil, select: selectGroup, extraAvailable: [.filter])
@@ -2270,32 +2257,6 @@ struct PhotoCraftDemoView: View {
     private var cropCanApply: Bool {
         cropViewRect.width >= CropInteraction.minimumCreatedSize
             && cropViewRect.height >= CropInteraction.minimumCreatedSize
-    }
-
-    private var footEntries: [EditorGroupEntry] {
-        if showDesktopTool { return DesktopTool.allCases.map { EditorGroupEntry(title: $0.shortTitle) } }
-        if filterMode { return EditorGroup.filter.entries }
-        if cropMode || showTransform { return EditorGroup.edit.entries }
-        if showAdjust { return EditorGroup.color.entries }
-        if showAI { return EditorGroup.selection.entries }
-        return []
-    }
-
-    private var footEntrySelection: Int? {
-        if showDesktopTool { return DesktopTool.allCases.firstIndex(of: desktopTool) }
-        if filterMode { return filterChoice }
-        if cropMode { return 0 }
-        if showTransform { return 1 }
-        if showAI { return ["ai", "rect", "lasso"].firstIndex(of: selectionMethod) }
-        if showAdjust {
-            switch adjustCategory {
-            case .light: return 0
-            case .color: return 1
-            case .detail: return 2
-            case .lightFix: return 3
-            }
-        }
-        return nil
     }
 
     private func selectFootEntry(_ index: Int) {
@@ -2532,34 +2493,79 @@ struct PhotoCraftDemoView: View {
         }
     }
 
-    private var footCloseLabel: String {
-        if showAI { return selectionActive ? "清除选区" : "关闭选区" }
-        if moveMode { return "退出移动" }
-        if cropMode { return "取消" }
-        if showAdjust { return "收起" }
-        if showLayers { return "关闭图层" }
-        if filterMode { return "取消滤镜" }
-        if showText { return "关闭文字" }
-        if showDesktopTool { return "关闭" }
-        return "取消变换"
-    }
-
-    private var footCaption: String? {
-        if moveMode { return "拖动画面里的图层" }
-        if cropMode { return cropSizeText }
-        if showLayers { return "图层 \(layers.count)" }
-        if showDesktopTool { return desktopTool.title }
-        return nil
-    }
-
-    private var footDoneLabel: String? {
-        if showAI { return "保留选区" }
-        if cropMode { return "应用裁切" }
-        if showAdjust { return "完成调整" }
-        if showTransform { return "应用变换" }
-        if filterMode { return "应用滤镜" }
-        if showText { return "添加文字" }
-        return nil
+    /// One resolved foot state. Layer and history panels keep their own
+    /// semantics; this only describes the bar that replaces the tool rail.
+    private var footModel: EditorFootModel {
+        let mode = EditorFootMode.resolve(
+            showAI: showAI, scopeActive: selectionActive,
+            moveMode: moveMode, cropMode: cropMode,
+            showAdjust: showAdjust, showLayers: showLayers,
+            filterMode: filterMode, showText: showText,
+            showDesktopTool: showDesktopTool, showTransform: showTransform) ?? .transform
+        let entries: [EditorGroupEntry]
+        let selected: Int?
+        let caption: String?
+        let doneEnabled: Bool
+        switch mode {
+        case .selection:
+            entries = EditorGroup.selection.entries
+            selected = ["ai", "rect", "lasso"].firstIndex(of: selectionMethod)
+            caption = nil
+            doneEnabled = selectionActive
+        case .move:
+            entries = []
+            selected = nil
+            caption = "拖动画面里的图层"
+            doneEnabled = true
+        case .crop:
+            entries = EditorGroup.edit.entries
+            selected = 0
+            caption = cropSizeText
+            doneEnabled = cropCanApply
+        case .adjust:
+            entries = EditorGroup.color.entries
+            switch adjustCategory {
+            case .light: selected = 0
+            case .color: selected = 1
+            case .detail: selected = 2
+            case .lightFix: selected = 3
+            }
+            caption = nil
+            doneEnabled = true
+        case .layers:
+            entries = []
+            selected = nil
+            caption = "图层 \(layers.count)"
+            doneEnabled = true
+        case .filter:
+            entries = EditorGroup.filter.entries
+            selected = filterChoice
+            caption = nil
+            doneEnabled = true
+        case .text:
+            entries = []
+            selected = nil
+            caption = nil
+            doneEnabled = !textDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .desktopTool:
+            entries = DesktopTool.allCases.map { EditorGroupEntry(title: $0.shortTitle) }
+            selected = DesktopTool.allCases.firstIndex(of: desktopTool)
+            caption = desktopTool.title
+            doneEnabled = true
+        case .transform:
+            entries = EditorGroup.edit.entries
+            selected = 1
+            caption = nil
+            doneEnabled = true
+        }
+        return EditorFootModel(mode: mode,
+                               close: footClose,
+                               done: footDone,
+                               doneEnabled: doneEnabled,
+                               caption: caption,
+                               entries: entries,
+                               selectedEntry: selected,
+                               onSelectEntry: selectFootEntry)
     }
 
     private var footDone: (() -> Void)? {

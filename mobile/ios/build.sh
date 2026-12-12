@@ -46,6 +46,7 @@ xcrun --sdk iphonesimulator swiftc \
   "$app/Sources/PhotoCraftMobile/CropInteraction.swift" \
   "$app/Sources/PhotoCraftMobile/CropPanel.swift" \
   "$app/Sources/PhotoCraftMobile/EditorDock.swift" \
+  "$app/Sources/PhotoCraftMobile/EditorFootModel.swift" \
   "$app/Sources/PhotoCraftMobile/BatchModels.swift" \
   "$app/Sources/PhotoCraftMobile/BatchPanel.swift" \
   "$app/Sources/PhotoCraftMobile/AIPanel.swift" \

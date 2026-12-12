@@ -242,6 +242,10 @@ struct LayersPanel: View {
             if renaming {
                 TextField("图层名", text: $renameText)
                     .textFieldStyle(.roundedBorder)
+                    // The shared layout gives default-style fields one 40pt
+                    // box on Android and Harmony; pin iOS to it as well so
+                    // renaming does not change height when crossing hosts.
+                    .frame(height: 40)
                     .focused($renameFocused)
                     .onSubmit { rename(row) }
                 control("改名") { rename(row) }
