@@ -145,6 +145,65 @@ CrossSwift 已经是分级模型：画布是原生 GPU 表面，控件是原生�
 
 ---
 
+## 6. 响应式编辑器布局：右侧工具区的设计（2026-12-12）
+
+用户看了像素蛋糕的录屏：桌面端是「顶栏 + 画布 + 右侧竖排工具图标 rail + 参数面板」两列，滑块与控件**拉通到面板宽度**。对照我们的三张截图，暴露四个问题：滑块/图层卡片没有拉通；工具坞永远在底部；图层/历史是右上角两个图标；iPad 大屏底部布局没利用右侧空间。
+
+### 6.1 根因与已修
+
+面板内容曾经被 `.editorPanel()` 里的 `.frame(maxWidth: 640)` 钉住。宽屏 bottom 面板比 640 宽时，右侧留出一条死槽，滑块轨道和图层卡片都只画到 640。**已去掉该上限**，内容填满宿主给的 slot——窄 trailing 栏里 340pt、宽 bottom 面板里满宽。三端构建 + 装机 + `workspace-layout-tests` 通过。
+
+### 6.2 四个区，一次决策
+
+真正的问题不是"面板能不能到右边"——`WorkspaceLayout` 在宽屏（宽 ≥ 832pt）早已把面板放右侧。问题是四个区各走各的：顶栏图标写死在 `EditorTopBar`、工具坞写死在 `mainContent` 的 VStack 末尾、面板位置由 `WorkspaceLayout` 单独决定。要响应式，就把它们收进**一个纯函数 `EditorChrome.resolve(size) -> 四个 rect`**：
+
+| 区 | 内容 | 来源 |
+|---|---|---|
+| `nav` | 返回 / 标题 / 撤销重做 / 图层 / 历史 / 完成 | 现有 `EditorTopBar` |
+| `rail` | 一级工具坞 10 项（滤镜…马赛克） | 现有 `EditorDock` / `EditorToolBar` |
+| `canvas` | 原生 GPU surface + 手势叠加层 | 现有 `AdaptiveWorkspace` canvas |
+| `panel` | 参数 / 图层 / 历史 / 文字 | 现有 inspector slot |
+
+档位只由**窗口尺寸**决定，不读设备型号、不读平台：
+
+| 档 | 条件（工作区尺寸） | nav | rail | panel |
+|---|---|---|---|---|
+| compact | 宽 < 832 且高 ≥ 400 | 顶栏（含图层/历史） | 底部横排 | 底部抽屉 |
+| wide | 宽 ≥ 832，高 ≥ 320 | 顶栏（含图层/历史） | 底部横排 | 右侧 340pt 栏 |
+| expanded | 宽 ≥ 1024 且高 ≥ 600 | 顶栏精简 | **右侧竖排 rail** | 右侧 rail 左边一列 |
+| overlay | 高 < 320 | — | — | 覆盖画布 |
+
+`GeometryReader` 拿尺寸 → resolve 出四 rect → 每个区按 rect 摆放并复用同一份视图（改 frame 不改身份，原生 surface 与草稿都在挂载状态，这正是 `AdaptiveWorkspace` 现在的原则）。**这样 `mainContent` 里不再有"是编辑态就显示操作头、否则显示工具坞"之外的位置判断，横竖屏切换只是 rect 变化。**
+
+### 6.3 图层 / 历史改 dropdown
+
+`Menu` 三端都有原生落点：iOS 原生 menu、Android `DropdownMenu`（`RenderDualStyleMenu`）、鸿蒙 `bindMenu`（`CrossSwiftUIHost.ets` 的 `kind === 'menu'`）。所以把右上角两个图标收成一个「更多」dropdown 技术上成立。但有一个产品取舍：图层和历史是**高频、需要看状态**的入口（图层数、是否有历史），藏进菜单后要点两下且看不到状态。建议：
+
+- **compact / wide**：保留图标（当前行为），它们是最短路径；
+- **expanded**：rail 竖排时，图层和历史作为 rail 里的两项（像像素蛋糕右侧的「历史」「图层」图标），不需要 dropdown；
+- 若确实要 dropdown，把它做成**溢出菜单**收纳低频项（贴纸/边框/涂鸦/马赛克这些未接引擎的），而不是收纳图层/历史。
+
+### 6.4 三端能做到什么程度
+
+| 能力 | iOS | Android Compose | 鸿蒙 ArkUI | 结论 |
+|---|---|---|---|---|
+| 尺寸驱动四区 rect | GeometryReader 原生 | 快照 frame + Compose Box/offset | 快照 frame + ArkUI Stack/offset | ✅ 三端一致，共享层算、宿主画 |
+| rail 横排 ↔ 竖排 | 换 HStack/VStack | 快照 `scrollDirection` → `horizontalScroll`/`verticalScroll` | 快照 `scrollDirection` → `ScrollDirection` | ✅ 一个轴参数切换，无平台分支 |
+| 面板 bottom ↔ trailing | 现成 | 现成 | 现成 | ✅ 已上线 |
+| 图层/历史 dropdown | 原生 menu | `DropdownMenu` | `bindMenu` | ✅ 三端有原生落点 |
+| 画布随 rect 缩放不卸载 | 原生 surface | `AndroidNativeSurface` token | XComponent surface | ✅ 现有机制即可 |
+| 面板拖动改宽度 / 悬浮可移动 | — | 需宿主手势 + 布局协商 | 同 | ⚠️ 快照是单向布局协议，拖动 docking 要三端各写宿主手势，暂不做 |
+| 像素级复刻像素蛋糕（毛玻璃、液态玻璃 rail） | 系统材质 | 需自绘近似 | 需自绘近似 | ⚠️ 只追契约一致，不追像素一致 |
+
+### 6.5 落地顺序与现状
+
+1. **拉通（已做）**：去掉 640pt 上限。三端构建 + 装机 + 单测通过。
+2. **expanded 档（未做，需拍板）**：加 `EditorChrome.resolve` 四区模型，expanded 时把 `EditorDock` 渲染成右侧竖排 rail、面板移到 rail 左边一列。改动集中在 `WorkspaceLayout` + `AdaptiveWorkspace` + `mainContent`，三端共享一份，风险可控；但会改变现有 iPad 横屏的交互布局，属于产品变更。
+3. **dropdown（未做，需拍板）**：按 6.3 的取舍决定收纳哪些项。
+4. **拖动 docking（不做）**：快照协议是单向的，代价高、收益低。
+
+> 用户特别强调：图层与历史的语义和底部编辑脚位不同，不要强行并进 `EditorFootModel`。本设计尊重这一点——四区模型只管**位置**（rect），不管`脚位语义`；图层/历史的入口形态独立于脚位抽象。
+
 ## 参考
 
 - React Native `TextInput`（host component、受控/非受控）与社区 `@react-native-community/slider`

@@ -256,12 +256,14 @@ struct EditorPanelSurface<Content: View>: View {
 
 extension View {
     /// The one inset for a panel above the foot: 14 pt sides, 10 pt top and
-    /// bottom, capped at 640 pt and left-aligned on a wide window.
+    /// bottom. Content fills whatever slot the host gave the panel, so slider
+    /// tracks and layer cards run edge to edge on a wide bottom-placed panel
+    /// as well as inside the narrow trailing rail. No fixed max width: a
+    /// 640 pt cap used to leave a dead gutter on tablet-width windows.
     func editorPanel() -> some View {
         padding(.horizontal, 14)
             .padding(.top, 10)
             .padding(.bottom, 10)
-            .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .foregroundColor(MobileStyle.chromeLabel)
     }
