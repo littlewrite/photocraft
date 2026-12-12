@@ -197,12 +197,32 @@ CrossSwift 已经是分级模型：画布是原生 GPU 表面，控件是原生�
 
 ### 6.5 落地顺序与现状
 
-1. **拉通（已做）**：去掉 640pt 上限。三端构建 + 装机 + 单测通过。
-2. **expanded 档（未做，需拍板）**：加 `EditorChrome.resolve` 四区模型，expanded 时把 `EditorDock` 渲染成右侧竖排 rail、面板移到 rail 左边一列。改动集中在 `WorkspaceLayout` + `AdaptiveWorkspace` + `mainContent`，三端共享一份，风险可控；但会改变现有 iPad 横屏的交互布局，属于产品变更。
-3. **dropdown（未做，需拍板）**：按 6.3 的取舍决定收纳哪些项。
+1. **拉通（已做，三端）**：去掉 `.editorPanel()` 的 `.frame(maxWidth: 640)` 上限，内容填满宿主给的 slot。三端构建 + 装机 + `workspace-layout-tests` 通过。
+2. **expanded 四区模型（iOS 已实施并验证；Android/鸿蒙待推进）**：用户确认参考截图后拍板先做 iOS、验证满意再推三端。iOS 专属 `mobile/ios/Sources/EditorChromeLayout.swift` 用纯函数 `EditorChromeLayout(size:showsPanel:isEdit:)` 算出 canvas/panel/rail/foot 五个 rect，档位只由尺寸定：
+
+   | 档 | 条件 | rail | panel |
+   |---|---|---|---|
+   | overlay | 高 < 400 | 底部横排，画布全屏覆盖 | 无 |
+   | compact | 宽 < 832 | 底部 56pt 横排 | 底部抽屉（留 40pt 画布缝） |
+   | wide | 宽 ≥ 832 | 底部 56pt 横排 | 右侧 340pt 栏 |
+   | expanded | 宽 ≥ 1024 且高 ≥ 600 | **右侧 60pt 竖排 rail** | rail 左侧 340pt 栏 |
+
+   `editorContent` 用 `GeometryReader` 消费这些 rect：画布只改 frame 不改身份。**布局形态（已实施并验证）**：底部档位（compact / wide）的底栏只放一样东西——没开面板时是 rail，开了面板就是面板本身（连 ✕/✓ 头一起占住底栏，关掉后面板退场、rail 回来）；expanded 的竖 rail 是栏不是条，与面板并列，两者同时站。面板连同控件整体贴面板底边向上排（向下靠拢），抽屉与侧栏读法一致；多图胶片条是画布列的 footer（`chrome.filmstrip`，宽 = canvas 宽），来源为图库照片（导入 / 相机 / 批量结果都进 `MobileLibrary`），点缩略图切当前编辑图。
+
+   **统一（第三轮，已实施并验证）**：上一轮把「图层/历史」当外挂塞进 rail、并给 `AdjustPanel` 加了 iOS 专属 `stripAboveSlider`，于是长出三处不一致——① 点「选区」后历史面板不消失（`showHistory` 游离在 `selectInspector` 之外，面板体优先渲染它）；② 点「滤镜/编辑」切换没反应（`selectGroup` 只置位不清位，旧面板的 `cropMode` 仍优先）；③ 手机端 rail 里没有图层/历史（那是另一个 `VerticalToolRail` 才有的项）。收法三条：
+
+   1. **一套 rail 条目**：`EditorRailItem`（`.group` / `.layers` / `.history`）+ 一个 `EditorToolRail(items:pinned:axis:)`；横排竖排只是 `axis` 参数，标识统一 `editor.tool.<id>`；图层/历史 `pinned` 在滚动区之外，手机上不会被十个工具组挤出屏幕。
+   2. **一个入口**：`openPanel(_:)` 是唯一改面板状态的地方——先关旧面板（保留其成果：钳制框应用、滤镜/调色留成图层），再清空全部标志，最后开新的；`selectGroup` / `openLayersFromTopBar` 的散点写法收掉。`activeRailItem` 由标志派生一次，rail 高亮、头部、面板体都读它，三者不可能再各说各话。
+   3. **一个面板骨架**：头永远跟着面板走（`showsEditHead`，历史除外），参数顺序全端一致（滑块在前、参数切换在后，`stripAboveSlider` 删除），垂直对齐也全端一致（底对齐，`panelAtBottom` 分支删除）。
+
+   用例：`testExpandedRightRailOnLargeWindow`、`testExpandedFilmstripIsCanvasFooter`、`testCompactBottomRailOnSmallWindow`、新增 `testRailSwitchesPanelsWithoutKeepingTheLastOpen`（图层 → 历史 → 编辑 → 调色 → 选区，每步只允许一个面板在，直接盯住上面 ①② 类 bug），iPhone SE 与 iPad 均全绿；`workspace-layout-tests` 通过。
+
+   **滤镜与切图（第四轮，已实施并验证）**：上一轮滤镜在 rail 上灰着（组里只有头部预设条、没有面板），切图每次都弹确认。现在补了共享 `FilterPanel`（一条 `pcFilterPresets` 预设条，选中即改同一个 Color Lookup 调整层），`EditorGroup.filter.isAvailable` 转 true，滤镜与其他组共用同一个面板槽 / ✕✓ 头 / 脚位；头部不再重复列预设，只报当前 look（否则同一个「暖阳」有两个可点目标）。切图确认改用「当前历史索引 ≠ 打开/保存时的索引」判定：干净文档直接切、有改动才问，胶片条与「打开…」「相册」「批量结果」共用这一条规则。用例 `testFilterPresetAppliesAndReverts`（重写）与新增 `testFilmstripSwitchesCleanDocumentWithoutAsking`。
+
+3. **dropdown（本轮不做）**：方向已被「图层/历史进 rail」取代——rail 贯穿全高、空间够，图层/历史已是 rail trigger，dropdown 反而多一次点击。低频未接引擎项（贴纸/边框/涂鸦/马赛克）暂留 rail，等验证满意若嫌多再考虑原生 `Menu`「更多」收纳。
 4. **拖动 docking（不做）**：快照协议是单向的，代价高、收益低。
 
-> 用户特别强调：图层与历史的语义和底部编辑脚位不同，不要强行并进 `EditorFootModel`。本设计尊重这一点——四区模型只管**位置**（rect），不管`脚位语义`；图层/历史的入口形态独立于脚位抽象。
+> 四区模型刻意做成 iOS 专属文件，不进共享层——三端共用一份 `EditorChromeLayout` 需要 Android Compose / 鸿蒙 ArkUI 同步实现 rect 消费，那是验证满意后的第二步，不在本轮。图层/历史的语义仍独立于 `EditorFootModel`。
 
 ## 参考
 

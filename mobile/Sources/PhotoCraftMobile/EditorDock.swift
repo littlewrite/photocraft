@@ -80,7 +80,7 @@ enum EditorGroup: String, CaseIterable, Identifiable {
     /// Groups whose entries lead to an engine-backed path today.
     var isAvailable: Bool {
         switch self {
-        case .edit, .selection, .color, .text, .remove, .mosaic: return true
+        case .filter, .edit, .selection, .color, .text, .remove, .mosaic: return true
         default: return false
         }
     }
@@ -155,6 +155,108 @@ struct EditorDock: View {
     /// The rail and the edit head share one height, so opening a tool never
     /// resizes the canvas below it.
     static let height: CGFloat = 56
+}
+
+/// One entry of the editor's tool rail. Tool groups start an edit; 图层 and
+/// 历史 open the same slot but list or replay state instead of holding an
+/// edit, which is why they are not `EditorGroup`s and carry no entries.
+///
+/// Having them in this list is what keeps a host from growing a second rail:
+/// one list, one selection contract, one set of identifiers, whichever axis
+/// the window happens to use.
+enum EditorRailItem: Hashable, Identifiable {
+    case group(EditorGroup)
+    case layers
+    case history
+
+    var id: String {
+        switch self {
+        case .group(let group): return group.rawValue
+        case .layers: return "layers"
+        case .history: return "history"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .group(let group): return group.title
+        case .layers: return "图层"
+        case .history: return "历史"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .group(let group): return group.symbol
+        case .layers: return "square.3.layers.3d"
+        case .history: return "clock.arrow.circlepath"
+        }
+    }
+
+    var isEnabled: Bool {
+        switch self {
+        case .group(let group): return group.isAvailable
+        case .layers, .history: return true
+        }
+    }
+
+    /// One identifier for both axes, so a UI test or a host never has to know
+    /// whether the rail is stacked sideways or stood on end.
+    var accessibilityID: String { "editor.tool.\(id)" }
+
+    /// The tool groups, in product order. 图层 / 历史 are not here: they list
+    /// or replay state instead of starting an edit, they keep their own place
+    /// in the top bar, and mixing them into this row only ever produced a
+    /// divider or a pinned segment nobody asked for.
+    static let tools: [EditorRailItem] = EditorGroup.allCases.map(EditorRailItem.group)
+}
+
+/// The editor's one tool rail: the same items on either axis, horizontal at
+/// the foot or vertical on the trailing edge. Only the axis changes with the
+/// window — the host keeps no second rail that could disagree about what is
+/// open. 图层 / 历史 are not rail items; they keep their top-bar buttons.
+struct EditorToolRail: View {
+    var items: [EditorRailItem] = EditorRailItem.tools
+    var active: EditorRailItem?
+    var axis: Axis = .horizontal
+    var select: (EditorRailItem) -> Void
+
+    var body: some View {
+        switch axis {
+        case .horizontal:
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) { tiles(items) }
+                    .padding(.horizontal, 6)
+            }
+            .frame(height: EditorDock.height)
+            .background(MobileStyle.chrome)
+            .overlay(
+                Rectangle().fill(MobileStyle.hairlineDark).frame(height: 1),
+                alignment: .top
+            )
+        case .vertical:
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 2) { tiles(items) }
+                    .padding(.vertical, 6)
+            }
+            .background(MobileStyle.chrome)
+            .overlay(
+                Rectangle().fill(MobileStyle.hairlineDark).frame(width: 1),
+                alignment: .leading
+            )
+        }
+    }
+
+    private func tiles(_ list: [EditorRailItem]) -> some View {
+        ForEach(list) { item in
+            PanelTile(title: item.title,
+                      symbol: item.symbol,
+                      isSelected: item == active,
+                      isEnabled: item.isEnabled,
+                      minWidth: axis == .horizontal ? 46 : 54) { select(item) }
+                .accessibilityIdentifier(item.accessibilityID)
+        }
+    }
 }
 
 /// The group's second level as a plain row. Hosts without an edit head show it

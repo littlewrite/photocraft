@@ -26,6 +26,7 @@ xcrun --sdk iphonesimulator swiftc \
   -target "$target" -sdk "$sdk" -O -parse-as-library \
   -o "$out/PhotoCraft" \
   "$here/Sources/PhotoCraftIOSDemo.swift" \
+  "$here/Sources/EditorChromeLayout.swift" \
   "$here/Sources/AIVisionBackend.swift" \
   "$here/Sources/LibraryPhotoImport.swift" \
   "$here/Sources/LocalCamera.swift" \
@@ -46,6 +47,7 @@ xcrun --sdk iphonesimulator swiftc \
   "$app/Sources/PhotoCraftMobile/CropInteraction.swift" \
   "$app/Sources/PhotoCraftMobile/CropPanel.swift" \
   "$app/Sources/PhotoCraftMobile/EditorDock.swift" \
+  "$app/Sources/PhotoCraftMobile/FilterPanel.swift" \
   "$app/Sources/PhotoCraftMobile/EditorFootModel.swift" \
   "$app/Sources/PhotoCraftMobile/BatchModels.swift" \
   "$app/Sources/PhotoCraftMobile/BatchPanel.swift" \

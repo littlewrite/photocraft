@@ -821,34 +821,93 @@ final class PhotoCraftUITests: XCTestCase {
     }
 
     /// 滤镜 is one real Color Lookup adjustment layer: ✕ on the session puts
-    /// the document back, ✓ keeps the layer for later editing.
+    /// the document back, ✓ keeps the layer for later editing. The presets are
+    /// the panel's own strip — the ✕/✓ head names the current look instead of
+    /// repeating the same tiles — and the rail keeps 滤镜 reachable throughout.
     func testFilterPresetAppliesAndReverts() throws {
         let app = launch("adjust-photo")
         XCTAssertTrue(app.sliders.element(boundBy: 0).waitForExistence(timeout: 30),
                       "photo import did not open the adjustments panel")
         app.buttons["收起"].tap()
-        app.buttons["滤镜"].tap()
-        XCTAssertTrue(app.buttons["暖阳"].waitForExistence(timeout: 5),
-                      "filter presets missing")
-        XCTAssertFalse(app.buttons["滤镜"].exists,
-                       "the tool rail must fold while a filter session is open")
-        app.buttons["暖阳"].tap()
-        app.buttons["取消滤镜"].tap()
-        app.buttons["图层"].tap()
-        XCTAssertFalse(app.buttons.matching(
-            NSPredicate(format: "label CONTAINS %@", "滤镜")).firstMatch
-            .waitForExistence(timeout: 3),
-            "✕ must remove the preview filter layer")
+        // The rail carries a 滤镜 button of its own, so counting layer rows by
+        // that label counted the rail too. The panel's own header is the only
+        // unambiguous account of how many layers the document has.
+        let layers = app.buttons["editor.layers"]
+        layers.tap()
+        let title = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "图层 ")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 8), "layers panel did not open")
+        let baseline = Int(title.label.dropFirst("图层 ".count)) ?? -1
+        XCTAssertGreaterThan(baseline, 0, "layer count missing from the header")
         app.buttons["关闭图层"].tap()
-        app.buttons["滤镜"].tap()
-        XCTAssertTrue(app.buttons["暖阳"].waitForExistence(timeout: 5))
-        app.buttons["暖阳"].tap()
+
+        let filter = app.buttons["editor.tool.filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5), "滤镜 is missing from the rail")
+        XCTAssertNotEqual(filter.value as? String, "不可用",
+                          "滤镜 has a panel, so its rail item must be usable")
+        filter.tap()
+        let warm = app.buttons["editor.filter.warm"]
+        XCTAssertTrue(warm.waitForExistence(timeout: 5), "filter presets missing")
+        XCTAssertTrue(app.buttons["editor.filter.none"].exists, "原图 preset missing")
+        warm.tap()
+        app.buttons["取消滤镜"].tap()
+        layers.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertEqual(Int(title.label.dropFirst("图层 ".count)) ?? -2, baseline,
+                       "✕ must remove the preview filter layer")
+        app.buttons["关闭图层"].tap()
+
+        filter.tap()
+        XCTAssertTrue(app.buttons["editor.filter.warm"].waitForExistence(timeout: 5))
+        app.buttons["editor.filter.warm"].tap()
         app.buttons["应用滤镜"].tap()
-        app.buttons["图层"].tap()
+        layers.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertEqual(Int(title.label.dropFirst("图层 ".count)) ?? -3, baseline + 1,
+                       "✓ must keep the filter as one layer")
+        // The eye button is the one label that only a layer row carries.
         let row = app.buttons.matching(
-            NSPredicate(format: "label CONTAINS %@", "滤镜")).firstMatch
+            NSPredicate(format: "label == %@ OR label == %@", "Hide 滤镜", "Show 滤镜")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "kept filter layer missing")
         print("filter layer row: \(row.label)")
+    }
+
+    /// A clean document switches photo without a dialog; the confirmation only
+    /// appears once the session holds work the switch would drop. Without this
+    /// every filmstrip tap cost a dialog, which is what made batch-by-tap
+    /// unusable.
+    func testFilmstripSwitchesCleanDocumentWithoutAsking() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("filmstrip is the iPad expanded layout")
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+
+        let seed = launch("library-fixture")
+        XCTAssertTrue(seed.buttons["library.photo.library-a.png"].waitForExistence(timeout: 20),
+                      "library fixture did not seed its photos")
+        let app = launch("studio")
+        XCTAssertTrue(app.staticTexts["PhotoCraft"].waitForExistence(timeout: 20))
+
+        let second = app.buttons["filmstrip.tile.1"]
+        XCTAssertTrue(second.waitForExistence(timeout: 8), "filmstrip is missing")
+        second.tap()
+        XCTAssertFalse(app.alerts["Open another document?"].waitForExistence(timeout: 3),
+                       "a document with no edits must switch without a confirmation")
+        XCTAssertEqual(second.value as? String, "当前",
+                       "the tapped photo did not become the current one")
+
+        // One applied filter is enough to make the next switch cost a question.
+        app.buttons["editor.tool.filter"].tap()
+        XCTAssertTrue(app.buttons["editor.filter.warm"].waitForExistence(timeout: 5))
+        app.buttons["editor.filter.warm"].tap()
+        app.buttons["应用滤镜"].tap()
+        app.buttons["filmstrip.tile.0"].tap()
+        XCTAssertTrue(app.alerts["Open another document?"].waitForExistence(timeout: 5),
+                      "an edited document must ask before dropping its work")
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertEqual(second.value as? String, "当前",
+                       "cancelling must keep the edited photo current")
     }
 
 
@@ -890,9 +949,10 @@ final class PhotoCraftUITests: XCTestCase {
         print("first layer row: \(sceneRow.label)")
     }
 
-    /// Entering a tool trades the rail for the edit head: the settings sit
-    /// above ✕/✓, a category pill shows only that category's sliders, and ✕
-    /// puts the rail back.
+    /// Entering a tool opens its panel: the settings sit above ✕/✓, a category
+    /// pill shows only that category's sliders, and ✕ closes the session and
+    /// puts the rail back. At the foot the panel and the rail trade places; the
+    /// rail is the way in, not a second bar to keep under the drawer.
     func testToolDockTogglesAndCategories() throws {
         let app = launch("studio")
         XCTAssertTrue(app.buttons["调色"].waitForExistence(timeout: 20))
@@ -907,8 +967,6 @@ final class PhotoCraftUITests: XCTestCase {
         XCTAssertTrue(app.buttons["细节"].exists)
         XCTAssertNotEqual(app.buttons["细节"].value as? String, "不可用",
                        "the 细节 category is built and must be selectable")
-        XCTAssertFalse(app.buttons["调色"].exists,
-                       "the tool rail must fold while an edit is open")
         app.buttons["色彩"].tap()
         XCTAssertEqual(app.sliders.count, 1,
                        "a category entry should show one slider")
@@ -1190,6 +1248,15 @@ final class PhotoCraftUITests: XCTestCase {
         app.buttons["图层"].tap()
         let layers = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '图层 '")).firstMatch
         XCTAssertTrue(layers.waitForExistence(timeout: 5))
+        app.buttons["关闭图层"].tap()
+        // A batch copy opens clean, so give the session one kept edit: the
+        // replacement below is only supposed to be questioned because of it.
+        app.buttons["editor.tool.filter"].tap()
+        XCTAssertTrue(app.buttons["editor.filter.warm"].waitForExistence(timeout: 5))
+        app.buttons["editor.filter.warm"].tap()
+        app.buttons["应用滤镜"].tap()
+        app.buttons["图层"].tap()
+        XCTAssertTrue(layers.waitForExistence(timeout: 5))
         let before = layers.label
         app.buttons["关闭图层"].tap()
         app.buttons["editor.library"].tap()
@@ -1207,8 +1274,11 @@ final class PhotoCraftUITests: XCTestCase {
         let saved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'saved '")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
         app.buttons["打开…"].tap()
-        XCTAssertTrue(app.alerts["Open another document?"].waitForExistence(timeout: 5))
-        app.alerts.buttons["Cancel"].tap()
+        // Saving is what makes the session clean: the project on disk holds
+        // these changes, so opening another file no longer asks first.
+        XCTAssertFalse(app.alerts["Open another document?"].waitForExistence(timeout: 3),
+                       "a saved document must open another file without a confirmation")
+        if app.buttons["Cancel"].waitForExistence(timeout: 5) { app.buttons["Cancel"].tap() }
         XCTAssertTrue(saved.exists)
         app.buttons["关闭"].tap()
         app.buttons["editor.library"].tap()
@@ -1513,6 +1583,209 @@ final class PhotoCraftUITests: XCTestCase {
         XCTAssertTrue(app.buttons["马赛克"].exists)
         XCTAssertTrue(app.buttons["filter.slider.cellSize"].waitForExistence(timeout: 5),
                       "mosaic cell-size slider must be present")
+    }
+
+    /// On a large landscape window the editor reflows into three columns:
+    /// the canvas on the left, the parameter panel in the middle and the tool
+    /// rail stacked vertically on the trailing edge. The rail tiles carry a
+    /// stable `editor.tool.*` identifier so the layout can be asserted without
+    /// depending on a screenshot.
+    func testExpandedRightRailOnLargeWindow() throws {
+        // The vertical rail exists only on the expanded (large landscape)
+        // layout. On a phone-sized window the rail stays at the foot, so this
+        // case is meaningful on the iPad runner only.
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("expanded right rail is the iPad large-window layout")
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = launch("studio", environment: ["PC_UI_PANEL": "color"])
+        // 40 s: this case follows another rotation, and a launch straddling two
+        // orientation changes can take far longer than a cold start.
+        XCTAssertTrue(app.staticTexts["PhotoCraft"].waitForExistence(timeout: 40))
+        let window = app.windows.element(boundBy: 0).frame
+
+        // The vertical rail exposes each group through its own identifier.
+        let rail = app.buttons["editor.tool.color"]
+        XCTAssertTrue(rail.waitForExistence(timeout: 8),
+                      "expanded right rail is missing its 调色 tile")
+        for group in ["filter", "edit", "selection", "color", "remove",
+                      "text", "sticker", "frame", "doodle", "mosaic"] {
+            XCTAssertTrue(app.buttons["editor.tool.\(group)"].exists,
+                          "right rail is missing group \(group)")
+        }
+
+        // Rail sits on the trailing edge; horizontally stacked tiles would
+        // never reach the right edge at x≈window.maxX - 60.
+        XCTAssertGreaterThan(rail.frame.midX, window.maxX - 100,
+                             "right rail is not on the trailing edge")
+        // Multiple rail tiles share the same x: proof of a vertical column.
+        let top = app.buttons["editor.tool.filter"].frame
+        let bottom = app.buttons["editor.tool.mosaic"].frame
+        XCTAssertLessThan(abs(top.midX - bottom.midX), 4,
+                          "rail tiles are not vertically aligned")
+        XCTAssertGreaterThan(bottom.midY, top.midY + 100,
+                             "rail did not stack from top to bottom")
+
+        // The parameter panel opens beside the canvas, to the left of the rail.
+        XCTAssertTrue(app.sliders.element(boundBy: 0).waitForExistence(timeout: 8),
+                      "调色 panel did not open beside the canvas")
+        let slider = app.sliders.element(boundBy: 0).frame
+        XCTAssertLessThan(slider.maxX, rail.frame.minX,
+                          "parameter panel must sit to the left of the rail")
+
+        // 图层 / 历史 are top-bar buttons, not rail items: they list or replay
+        // state, and putting them in the tool row only ever meant a divider or
+        // a pinned segment. Both still open the panel in the same slot.
+        XCTAssertTrue(app.buttons["editor.layers"].exists,
+                      "top bar is missing the 图层 trigger")
+        XCTAssertTrue(app.buttons["editor.history"].exists,
+                      "top bar is missing the 历史 trigger")
+        XCTAssertLessThan(app.buttons["editor.layers"].frame.midY,
+                          window.midY / 2,
+                          "图层/历史 belong to the top bar")
+
+        // Unified order in every tier: the slider first, then its parameter
+        // switch. No tier reorders the controls, which is what let 调色 and
+        // 滤镜 drift apart before.
+        let switchTile = app.buttons["adjust.field.brightness"]
+        if switchTile.exists {
+            XCTAssertGreaterThan(switchTile.frame.minY, slider.maxY - 1,
+                              "parameter switch sits below the slider")
+        }
+
+        // The 历史 trigger opens the history panel in the same slot. The
+        // panel's own close button (history.close) is unique to it.
+        app.buttons["editor.history"].tap()
+        XCTAssertTrue(app.buttons["history.close"].waitForExistence(timeout: 6),
+                      "tapping the top-bar 历史 did not open the history panel")
+
+        // The canvas keeps the majority of the width.
+        let canvasFraction = rail.frame.minX / window.width
+        XCTAssertGreaterThan(canvasFraction, 0.55,
+                             "canvas+panel should dominate the rail")
+    }
+
+    /// Multiple photos put a filmstrip at the bottom of the canvas column. It
+    /// is the canvas's footer, not a full-width bar: its right edge stops at
+    /// the panel/rail, while the rail keeps running to the bottom edge.
+    func testExpandedFilmstripIsCanvasFooter() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("filmstrip is the iPad expanded layout")
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+
+        // Seed three library photos, then relaunch into the editor on them.
+        // The probe runs after the app's first frame, so wait for the seeded
+        // rows before relaunching — a relaunch before that kills the seed.
+        let seed = launch("library-fixture")
+        XCTAssertTrue(seed.buttons["library.photo.library-a.png"].waitForExistence(timeout: 20),
+                      "library fixture did not seed its photos")
+        let app = launch("studio", environment: ["PC_UI_PANEL": "color"])
+        XCTAssertTrue(app.staticTexts["PhotoCraft"].waitForExistence(timeout: 20))
+
+        let tile = app.buttons["filmstrip.tile.0"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 8),
+                      "filmstrip is missing its first thumbnail")
+        XCTAssertTrue(app.buttons["filmstrip.tile.1"].exists,
+                      "filmstrip only shows one photo")
+
+        let window = app.windows.element(boundBy: 0).frame
+        let rail = app.buttons["editor.tool.mosaic"].frame
+        // Tile sits above the bottom edge (it is a footer, not the whole bar)
+        // and its x-range ends left of the rail column.
+        XCTAssertLessThan(tile.frame.maxX, rail.minX + 1,
+                          "filmstrip must not run under the rail")
+        // The first rail tile is at the top of that column and the last one
+        // near its bottom, so the rail is a column beside the canvas rather
+        // than a strip above the filmstrip.
+        let first = app.buttons["editor.tool.filter"].frame
+        XCTAssertLessThan(first.minY, window.midY,
+                          "the rail column does not start at the top edge")
+    }
+
+    /// On a compact window the rail folds back to a single horizontal bar at
+    /// the foot and the parameter panel becomes a bottom drawer. The same
+    /// tool groups stay reachable; only the axis changes.
+    func testCompactBottomRailOnSmallWindow() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = launch("studio")
+        XCTAssertTrue(app.staticTexts["PhotoCraft"].waitForExistence(timeout: 20))
+        let window = app.windows.element(boundBy: 0).frame
+
+        // The same rail items as the iPad column, only turned sideways: the
+        // identifiers do not change with the window.
+        XCTAssertTrue(app.buttons["editor.tool.color"].waitForExistence(timeout: 8),
+                      "compact foot rail is missing 调色")
+        for id in ["filter", "edit", "selection", "color", "remove", "text",
+                   "sticker", "frame", "doodle", "mosaic"] {
+            XCTAssertTrue(app.buttons["editor.tool.\(id)"].exists,
+                          "foot rail missing \(id)")
+        }
+        let foot = app.buttons["editor.tool.color"].frame
+        XCTAssertGreaterThan(foot.midY, window.maxY - 100,
+                             "compact rail is not at the foot")
+
+        // 图层 / 历史 stay in the top bar on every tier: they are lists, not
+        // tools, and the foot has no room to end with two extra items.
+        XCTAssertLessThan(app.buttons["editor.layers"].frame.midY, window.maxY / 3,
+                          "图层 must stay in the compact top bar")
+
+        // Opening 调色 takes the whole foot: the rail steps aside for the
+        // drawer and comes back on ✕ — one thing in the bar, never two.
+        app.buttons["editor.tool.color"].tap()
+        let slider = app.sliders.element(boundBy: 0)
+        XCTAssertTrue(slider.waitForExistence(timeout: 8),
+                      "bottom drawer did not show the 调色 slider")
+        XCTAssertFalse(app.buttons["editor.tool.color"].exists,
+                       "the rail must yield the bar to the open panel")
+        XCTAssertTrue(app.buttons["收起"].exists,
+                      "the drawer carries its own ✕ once the rail is gone")
+    }
+
+    /// One panel at a time. Opening a tool over 图层 / 历史 has to close the
+    /// list, and switching tools has to actually swap the body — the split
+    /// state that kept 历史 open under a 选区 head is what this pins down.
+    ///
+    /// Switching straight from one open panel to the next needs the rail on
+    /// screen, which is the expanded column: at the foot the open panel owns
+    /// the bar, so the way to another tool is ✕ first.
+    func testRailSwitchesPanelsWithoutKeepingTheLastOpen() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("the rail stands beside the panel only in the expanded layout")
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = launch("studio")
+        XCTAssertTrue(app.staticTexts["PhotoCraft"].waitForExistence(timeout: 20))
+
+        app.buttons["editor.layers"].tap()
+        XCTAssertTrue(app.buttons["关闭图层"].waitForExistence(timeout: 8),
+                      "图层 did not open")
+
+        app.buttons["editor.history"].tap()
+        XCTAssertTrue(app.buttons["history.close"].waitForExistence(timeout: 8),
+                      "历史 did not open")
+        XCTAssertFalse(app.buttons["关闭图层"].exists,
+                       "图层 stayed mounted under 历史")
+
+        app.buttons["editor.tool.edit"].tap()
+        XCTAssertTrue(app.buttons["crop.ratio.1:1"].waitForExistence(timeout: 8),
+                      "编辑 did not replace the history panel")
+        XCTAssertFalse(app.buttons["history.close"].exists,
+                       "历史 stayed open under the crop panel")
+
+        app.buttons["editor.tool.color"].tap()
+        XCTAssertTrue(app.sliders.element(boundBy: 0).waitForExistence(timeout: 8),
+                      "调色 did not replace the crop panel")
+        XCTAssertFalse(app.buttons["crop.ratio.1:1"].exists,
+                       "the crop panel stayed open under 调色")
+
+        // 选区 over 调色 takes the same slot.
+        app.buttons["editor.tool.selection"].tap()
+        XCTAssertFalse(app.sliders["adjust.slider"].waitForExistence(timeout: 3),
+                       "调色 stayed open under 选区")
     }
 
 }

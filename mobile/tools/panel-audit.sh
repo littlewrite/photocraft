@@ -22,6 +22,7 @@ panels=(
   CropPanel.swift
   DesktopToolPanel.swift
   DetailAdjustPanel.swift
+  FilterPanel.swift
   LayersPanel.swift
   TextPanel.swift
   TransformPanel.swift

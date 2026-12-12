@@ -71,8 +71,32 @@ the short `PhotoCraftUITests/testX` form silently executes **zero** tests.
   project creation and primary camera navigation.
 - `testLibraryTilesStayInsideWindowWithoutOverlap` — landscape thumbnail
   cells and their hit areas stay inside the window without overlap.
-- `testCropAppliesAndUndoRestoresDocumentSize` — crop changes the visible
-  document dimensions and Undo restores them, without debug-output labels.
+- `testCropAppliesAndUndoRestoresDocumentSize` — crop applies and Undo restores them, without debug-output labels.
+- `testExpandedRightRailOnLargeWindow` — iPad landscape: the four-region
+  layout puts the tool rail in a vertical column on the trailing edge (all
+  `editor.tool.*` tiles share one x and stack top-to-bottom), the parameter
+  panel sits to its left, and the canvas keeps the majority of the width. The
+  rail runs to the bottom edge with 图层/历史 pinned below the tool groups; the
+  parameter switch sits below its slider; tapping 历史 opens its panel.
+  Skipped on a phone window, where the rail stays at the foot.
+- `testExpandedFilmstripIsCanvasFooter` — iPad landscape with several library
+  photos: a horizontal filmstrip of `filmstrip.tile.*` thumbnails sits at the
+  bottom of the canvas column (right edge stops before the rail), while the rail
+  keeps running to the bottom edge beside it.
+- `testCompactBottomRailOnSmallWindow` — portrait phone: the same rail items,
+  same identifiers, turned sideways at the foot — 图层/历史 included — and
+  tapping 调色 opens the drawer above the rail instead of replacing it.
+- `testRailSwitchesPanelsWithoutKeepingTheLastOpen` — 图层 → 历史 → 编辑 →
+  调色 → 选区: each tap leaves exactly one panel mounted. This is the guard
+  against the two bugs that came from a second write path (`showHistory` living
+  outside `selectInspector`, and a stale `cropMode` winning over the new pick).
+- `testFilterPresetAppliesAndReverts` — 滤镜 is a rail item with a panel of its
+  own: `editor.filter.*` tiles, ✕ reverts to the session baseline, ✓ keeps one
+  Color Lookup layer. Layer counts are read from the 图层 header, never from a
+  `滤镜` label — the rail carries a button with that same name.
+- `testFilmstripSwitchesCleanDocumentWithoutAsking` — iPad landscape: a document
+  with no edits switches photo on a filmstrip tap without a dialog; after one
+  kept filter it asks, and cancelling keeps the edited photo current.
 
 `adjust-photo`, `ai-photo` and `ai-region` all read `Documents/test-face.jpg`
 from the app container. It is a local, uncommitted 20 MP test photo; seed it

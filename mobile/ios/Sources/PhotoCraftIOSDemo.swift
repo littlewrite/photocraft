@@ -363,6 +363,13 @@ struct ContentView: View {
     @State private var albumItems: [PhotosPickerItem] = []
     @State private var pendingOpen: MobileOpenRequest?
     @State private var currentProject: String?
+    /// The photo the editor is showing, for the filmstrip's selected ring. Set
+    /// when a library photo is opened; the filmstrip switches it on tap.
+    @State private var currentPhotoPath: String?
+    /// The history index the open document was last opened or saved at. Any
+    /// other index means the session holds work a new document would drop, so
+    /// this is the one source every "switch and lose it?" question reads.
+    @State private var savedHistoryIndex = 0
 
     /// What the Open dialog accepts: the native bundle plus the document kinds
     /// the importer understands. Missing system types fall back to `.data`.
@@ -680,6 +687,9 @@ struct ContentView: View {
         ai.forgetSelection()
         refreshSelectionState()
         if let t = AITransform.load() { docSize = "\(Int(t.docWidth))×\(Int(t.docHeight))" }
+        // The document just became the session's; whatever it carries is its
+        // saved state, so a switch away from here asks nothing.
+        savedHistoryIndex = currentHistoryIndex() ?? 0
         canvas.status = "opened \(label)"
     }
 
@@ -706,6 +716,7 @@ struct ContentView: View {
         let result = pc_engine_save_pcraft_fd(Int32(handle.fileDescriptor))
         handle.closeFile()
         canvas.status = result == 0 ? "saved \(url.lastPathComponent)" : "save failed: \(result)"
+        if result == 0 { savedHistoryIndex = currentHistoryIndex() ?? savedHistoryIndex }
     }
 
     /// Composite the document at full size and write a JPEG both to the app's
@@ -1347,6 +1358,17 @@ struct ContentView: View {
             case "studio", "layout-fixture":
                 if let path = studioPath { canvas.open(path) }
                 refreshLayers()
+                // Rail-layout probe: open a panel on launch so the expanded
+                // placement can be checked without driving the UI by hand.
+                if ProcessInfo.processInfo.environment["PC_UI_PANEL"] == "layers" {
+                    showLayers = true
+                } else if ProcessInfo.processInfo.environment["PC_UI_PANEL"] == "color" {
+                    showAdjust = true
+                    adjustCategory = .light
+                } else if ProcessInfo.processInfo.environment["PC_UI_PANEL"] == "filter" {
+                    filterBaseline = currentHistoryIndex()
+                    filterMode = true
+                }
                 print("ios: studio | \(canvas.status) | layers \(layers.count)")
             case "transform-panel":
                 if let path = studioPath { canvas.open(path) }
@@ -1559,11 +1581,20 @@ struct ContentView: View {
                 selectionShape = nil
                 refreshSelectionState()
                 if showHistory { refreshHistory() }
-            }, history: { refreshHistory(); showHistory = true },
+            }, history: { openPanel(.history) },
             back: { leaveEditor() }, files: { showActions = true },
-            layers: openLayersFromTopBar)
+            layers: { openPanel(.layers) })
             GeometryReader { geo in
-                ZStack(alignment: .bottom) {
+                // Four regions placed from the window size alone. compact/wide
+                // keep the original bottom bar; expanded moves the tool rail to
+                // the trailing edge and sits the panel beside the canvas.
+                let chrome = EditorChromeLayout(
+                    size: geo.size,
+                    showsPanel: showsEditorPanel || showHistory,
+                    isEdit: isEditSession,
+                    showsFilmstrip: library.photos.count > 1)
+                ZStack(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
                 CanvasHost()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .gesture(
@@ -1671,40 +1702,65 @@ struct ContentView: View {
                             .padding(.top, 12)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
+                }
+                // The canvas keeps its identity; only its frame changes with
+                // the window. Overlays above stay relative to the canvas.
+                .frame(width: chrome.canvas.width, height: chrome.canvas.height)
+                .clipped()
+                .offset(x: chrome.canvas.minX, y: chrome.canvas.minY)
 
-                if showsEditorPanel {
-                    // One surface for every panel: the host places it, the
-                    // panel brings only its controls. No branch paints chrome.
-                    EditorPanelSurface {
-                        activeEditorPanel
+                if chrome.panel.width > 0 {
+                    // One surface for every panel, and the head always rides it:
+                    // a drawer stacks from the bottom edge, a side column from
+                    // its top. Nothing else decides where ✕/✓ appears.
+                    Group {
+                        if showsEditHead {
+                            // One skeleton everywhere: ✕ / entries / ✓, then the
+                            // controls, stacked up from the panel's bottom edge so
+                            // a drawer and a column read the same way.
+                            VStack(spacing: 0) {
+                                EditorEditHead(model: footModel)
+                                editorPanelBody
+                                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                            }
+                        } else {
+                            editorPanelBody
+                        }
                     }
+                    .frame(width: chrome.panel.width, height: chrome.panel.height,
+                           alignment: .bottom)
+                    .offset(x: chrome.panel.minX, y: chrome.panel.minY)
                 }
-                if showHistory {
-                    // A page inside the editor, like the Android/Harmony host,
-                    // not a system sheet.
-                    HistoryPanel(rows: historyRows,
-                                 undo: {
-                                     lastReply = canvas.run("edit.undo")
-                                     refreshLayers()
-                                     refreshHistory()
-                                 },
-                                 redo: {
-                                     lastReply = canvas.run("edit.redo")
-                                     refreshLayers()
-                                     refreshHistory()
-                                 },
-                                 select: { jumpHistory(to: $0) },
-                                 close: { showHistory = false })
-                }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
 
-            if isEditSession {
-                EditorEditHead(model: footModel)
-            } else {
-                EditorToolBar(active: nil, select: selectGroup,
-                              extraAvailable: [.filter])
+                // The multi-photo filmstrip, a footer of the canvas column.
+                if chrome.filmstrip.height > 0 {
+                    PhotoFilmstrip(photos: library.photos, current: currentPhotoPath,
+                                   select: { path in
+                                       guard path != currentPhotoPath else { return }
+                                       requestReplacement(.document(path))
+                                   })
+                        .frame(width: chrome.filmstrip.width, height: chrome.filmstrip.height)
+                        .offset(x: chrome.filmstrip.minX, y: chrome.filmstrip.minY)
+                }
+
+                // The head with no panel to host it: 移动 has no controls.
+                if chrome.foot.height > 0 {
+                    EditorEditHead(model: footModel)
+                        .frame(width: chrome.foot.width, height: chrome.foot.height)
+                        .offset(x: chrome.foot.minX, y: chrome.foot.minY)
+                }
+
+                // One rail, both axes. At the foot it yields the bar to an
+                // open panel (the layout hands it a zero rect); as the
+                // expanded sidebar it keeps standing beside the panel.
+                if chrome.rail.height > 0 {
+                    EditorToolRail(active: activeRailItem,
+                                   axis: chrome.railVertical ? .vertical : .horizontal,
+                                   select: openPanel)
+                        .frame(width: chrome.rail.width, height: chrome.rail.height)
+                        .offset(x: chrome.rail.minX, y: chrome.rail.minY)
+                }
+                }
             }
 
         }
@@ -1716,12 +1772,38 @@ struct ContentView: View {
     /// The editor's one panel slot. The branches carry controls only; the
     /// surface and chrome come from `EditorPanelSurface` at the call site.
     private var showsEditorPanel: Bool {
-        cropMode || showDesktopTool || showAdjust || showAI || showText || showLayers || showTransform
+        cropMode || showDesktopTool || showAdjust || showAI || showText || showLayers
+            || showTransform || filterMode
+    }
+
+    /// The panel slot's content: history list or the active editor panel. The
+    /// host decides placement (bottom drawer vs side column) and whether the
+    /// ✕/✓ head shares the column; this only picks the body.
+    @ViewBuilder private var editorPanelBody: some View {
+        if showHistory {
+            HistoryPanel(rows: historyRows,
+                         undo: {
+                             lastReply = canvas.run("edit.undo")
+                             refreshLayers()
+                             refreshHistory()
+                         },
+                         redo: {
+                             lastReply = canvas.run("edit.redo")
+                             refreshLayers()
+                             refreshHistory()
+                         },
+                         select: { jumpHistory(to: $0) },
+                         close: { showHistory = false })
+        } else if showsEditorPanel {
+            EditorPanelSurface { activeEditorPanel }
+        }
     }
 
     @ViewBuilder private var activeEditorPanel: some View {
         if cropMode {
             CropPanel(selected: cropAspect, select: selectCropRatio)
+        } else if filterMode {
+            FilterPanel(selected: filterChoice, select: applyFilter)
         } else if showDesktopTool {
             DesktopToolPanel(
                 tool: desktopTool,
@@ -1875,8 +1957,20 @@ struct ContentView: View {
         requestReplacement(.document(path))
     }
 
+    /// True when the session holds edits that opening another document would
+    /// drop. The history index is the document's own account of its work, so
+    /// nothing else has to remember to set a "dirty" flag on every command.
+    @MainActor
+    private var hasUnsavedEdits: Bool {
+        guard navigation.hasSession else { return false }
+        return (currentHistoryIndex() ?? savedHistoryIndex) != savedHistoryIndex
+    }
+
     private func requestReplacement(_ request: MobileOpenRequest) {
-        if navigation.hasSession { pendingOpen = request }
+        // A clean document asks nothing: confirming a switch that throws away
+        // no work only trains the user to dismiss the dialog. The filmstrip
+        // lives off this, where every tap would otherwise cost a dialog.
+        if navigation.hasSession && hasUnsavedEdits { pendingOpen = request }
         else { performOpen(request) }
     }
 
@@ -1894,12 +1988,15 @@ struct ContentView: View {
             canvas.newDocument(width: 1600, height: 1200)
             currentProject = nil
             pickedURL = nil
+            currentPhotoPath = nil
             finishOpen(label: "New project")
         } else if URL(fileURLWithPath: path).pathExtension.lowercased() == "pcraft" {
             currentProject = path
+            currentPhotoPath = nil
             openOrImport(URL(fileURLWithPath: path))
         } else {
             currentProject = nil
+            currentPhotoPath = path
             openOrImport(URL(fileURLWithPath: path))
         }
         zoom = 1; panX = 0; panY = 0
@@ -1922,6 +2019,7 @@ struct ContentView: View {
                                       height: size.count > 1 ? size[1] : nil,
                                       layers: layers.count)
                 canvas.status = "saved " + URL(fileURLWithPath: path).lastPathComponent
+                savedHistoryIndex = currentHistoryIndex() ?? savedHistoryIndex
             } else { canvas.status = "save failed: \(result)" }
         } catch { canvas.status = "save failed: \(error.localizedDescription)" }
     }
@@ -2182,50 +2280,16 @@ struct ContentView: View {
         }
     }
 
+    /// The one entrance that changes which panel the editor shows. Every rail
+    /// tap lands here, so no panel flag can outlive the panel it belongs to —
+    /// the old split (`showHistory` living outside `selectInspector`) is what
+    /// let 选区 open on top of an open 历史 and left both looking active.
+    ///
+    /// Leaving a panel keeps its work: a pending frame is applied, a filter or
+    /// adjustment is kept as a layer, because switching tools is not undo.
     @MainActor
-    private func selectGroup(_ group: EditorGroup) {
-        showAI = false
-        switch group {
-        case .filter:
-            filterBaseline = currentHistoryIndex()
-            filterChoice = 0
-            filterLayer = nil
-            filterMode = true
-            selectInspector(nil)
-        case .edit:
-            moveMode = false
-            beginCrop()
-        case .selection:
-            selectInspector(nil)
-            refreshSelectionState()
-            showAI = true
-        case .color:
-            refreshLayers()
-            refreshSelectionState()
-            adjustBaseline = currentHistoryIndex()
-            adjustCategory = .light
-            DispatchQueue.main.async { selectInspector(.adjust) }
-        case .text:
-            DispatchQueue.main.async { selectInspector(.text) }
-        case .remove:
-            filterMode = false
-            desktopTool = .contentAware
-            desktopFocusFamily = nil
-            DispatchQueue.main.async { selectInspector(.desktopTool) }
-        case .mosaic:
-            filterMode = false
-            desktopTool = .smartFilter
-            desktopFocusFamily = "pixelate"
-            DispatchQueue.main.async { selectInspector(.desktopTool) }
-        default:
-            break
-        }
-    }
-
-    /// 图层 lives in the top bar, so it is reachable while a panel is open.
-    /// Leaving that panel keeps its edits: crop drops the pending frame.
-    @MainActor
-    private func openLayersFromTopBar() {
+    private func openPanel(_ item: EditorRailItem) {
+        guard item != activeRailItem else { return }
         if cropMode { cancelCrop() }
         if showAdjust { closeAdjust(revert: false) }
         if showTransform {
@@ -2233,11 +2297,81 @@ struct ContentView: View {
             closeTransform(revert: false)
         }
         if filterMode { closeFilter(revert: false) }
-        showText = false
+        if moveMode { moveMode = false }
+        selectInspector(nil)      // 图层 / 调色 / 变换 / 桌面工具 / 文字
+        showHistory = false
         showAI = false
-        moveMode = false
-        refreshLayers()
-        DispatchQueue.main.async { selectInspector(.layers) }
+
+        switch item {
+        case .layers:
+            refreshLayers()
+            selectInspector(.layers)
+        case .history:
+            refreshHistory()
+            showHistory = true
+        case .group(let group):
+            openGroup(group)
+        }
+    }
+
+    /// A tool group's own opening move. `openPanel` has already closed the
+    /// previous panel, so this only has to start the one that was asked for.
+    @MainActor
+    private func openGroup(_ group: EditorGroup) {
+        switch group {
+        case .filter:
+            filterBaseline = currentHistoryIndex()
+            filterChoice = 0
+            filterLayer = nil
+            filterMode = true
+        case .edit:
+            beginCrop()
+        case .selection:
+            refreshSelectionState()
+            showAI = true
+        case .color:
+            refreshLayers()
+            refreshSelectionState()
+            adjustBaseline = currentHistoryIndex()
+            adjustCategory = .light
+            selectInspector(.adjust)
+        case .text:
+            selectInspector(.text)
+        case .remove:
+            desktopTool = .contentAware
+            desktopFocusFamily = nil
+            selectInspector(.desktopTool)
+        case .mosaic:
+            desktopTool = .smartFilter
+            desktopFocusFamily = "pixelate"
+            selectInspector(.desktopTool)
+        default:
+            break
+        }
+    }
+
+    /// The rail's one selected item, derived once from the panel flags. The
+    /// rail, the head and the panel body all read this, so they cannot end up
+    /// disagreeing about what is open.
+    private var activeRailItem: EditorRailItem? {
+        if showHistory { return .history }
+        if showLayers { return .layers }
+        if cropMode || showTransform { return .group(.edit) }
+        if filterMode { return .group(.filter) }
+        if showAI { return .group(.selection) }
+        if showAdjust { return .group(.color) }
+        if showText { return .group(.text) }
+        if showDesktopTool {
+            return .group(desktopTool == .smartFilter ? .mosaic : .remove)
+        }
+        return nil
+    }
+
+    /// The ✕/✓ head belongs to an edit. 历史 replays state and carries its own
+    /// controls, so it never takes one — the bug where 历史 opened under a
+    /// 选区 head came from asking `isEditSession` alone.
+    private var showsEditHead: Bool {
+        isEditSession && activeRailItem != .history
     }
 
     @MainActor
@@ -2313,9 +2447,13 @@ struct ContentView: View {
             caption = "图层 \(layers.count)"
             doneEnabled = true
         case .filter:
-            entries = EditorGroup.filter.entries
-            selected = filterChoice
-            caption = nil
+            // The presets are the panel's own strip now, so the head names the
+            // current look instead of repeating the strip — one control, one
+            // place, and no duplicated tap target for the same preset.
+            entries = []
+            selected = nil
+            caption = pcFilterPresets.indices.contains(filterChoice)
+                ? pcFilterPresets[filterChoice].title : nil
             doneEnabled = true
         case .text:
             entries = []
