@@ -10,10 +10,10 @@
 // installs the renderer through `photocraftHarmonyConfigure` and lets
 // `photocraftHarmonyCreate` hand it the shared root view.
 //
-// The two functions the shared tree calls but Harmony does not have yet —
-// `pc_ui_bridge_request` and `pc_android_publish_image` — answer -1 and log.
-// Returning 0 would let the UI claim a picker opened or a photo was saved when
-// neither happened.
+// The two functions the shared tree calls that need the ability — a picker
+// request and a photo-library save — dispatch through handlers the ability
+// registers here. Returning 0 only after a handler accepted the request keeps
+// a missing handler a real failure instead of a fake dialog or save.
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -53,6 +53,10 @@ struct AppHost {
   // unmount: the ability registers it once and the shared tree may ask for a
   // picker on any later render pass.
   napi_ref uiRequest = nullptr;
+  // Ability-level save handler, same lifetime as `uiRequest`: the photo
+  // library needs the ability context, and the shared tree may export from any
+  // later render pass.
+  napi_ref publishImage = nullptr;
 } app;
 
 // Files directory the Swift tree keeps its project library in, set once by the
@@ -364,13 +368,44 @@ extern "C" std::int32_t pc_ui_bridge_request(const char* what) {
   return 0;
 }
 
-/// Harmony counterpart of Android's `pc_android_publish_image`: insert a
-/// finished render into the photo library.
+/// Harmony counterpart of Android's `pc_android_publish_image`: hand a finished
+/// render to the ability, which asks the photo library to save it. The handler
+/// returns true once it accepts the path; the save itself is asynchronous in
+/// ArkTS because the media library dialog is.
 extern "C" std::int32_t pc_android_publish_image(const char* path) {
-  OH_LOG_Print(LOG_APP, LOG_WARN, kLogDomain, kLogTag,
-               "saving '%{public}s' to the photo library has no Harmony implementation yet",
-               path != nullptr ? path : "");
-  return -1;
+  if (path == nullptr || app.env == nullptr || app.publishImage == nullptr) {
+    OH_LOG_Print(LOG_APP, LOG_WARN, kLogDomain, kLogTag,
+                 "publishing '%{public}s' has no Harmony photo-library handler",
+                 path != nullptr ? path : "");
+    return -1;
+  }
+  napi_value handler, receiver, argument, result;
+  if (napi_get_reference_value(app.env, app.publishImage, &handler) != napi_ok ||
+      napi_get_undefined(app.env, &receiver) != napi_ok ||
+      napi_create_string_utf8(app.env, path, NAPI_AUTO_LENGTH, &argument) != napi_ok ||
+      napi_call_function(app.env, receiver, handler, 1, &argument, &result) != napi_ok) {
+    bool pending = false;
+    if (napi_is_exception_pending(app.env, &pending) == napi_ok && pending) {
+      napi_value ignored;
+      napi_get_and_clear_last_exception(app.env, &ignored);
+    }
+    OH_LOG_Print(LOG_APP, LOG_WARN, kLogDomain, kLogTag,
+                 "publishing '%{public}s' could not be dispatched", path);
+    return -1;
+  }
+  bool accepted = false;
+  napi_get_value_bool(app.env, result, &accepted);
+  if (!accepted) {
+    OH_LOG_Print(LOG_APP, LOG_WARN, kLogDomain, kLogTag,
+                 "the Harmony host did not accept '%{public}s'", path);
+    return -1;
+  }
+  OH_LOG_Print(LOG_APP, LOG_INFO, kLogDomain, kLogTag,
+               "publishing '%{public}s' to the Harmony photo library", path);
+  // The media library dialog is asynchronous, so the save has only been
+  // handed to the system at this point; -2 keeps the shared UI from claiming
+  // the photo is already in the library.
+  return -2;
 }
 
 // The Swift runtime on Harmony runs its main queue on the N-API uv loop, and
@@ -422,6 +457,30 @@ napi_value RegisterUiRequest(napi_env env, napi_callback_info info) {
   app.env = env;
   if (napi_create_reference(env, args[0], 1, &app.uiRequest) != napi_ok) {
     napi_throw_error(env, nullptr, "Could not retain the picker request handler");
+    return nullptr;
+  }
+  return napi_get_boolean(env, true, &result) == napi_ok ? result : nullptr;
+}
+
+/// The ability registers the photo-library saver for the lifetime of the
+/// process, like the picker dispatcher. A false return keeps the export a real
+/// failure on the Swift side instead of claiming a save that never started.
+napi_value RegisterPublishImage(napi_env env, napi_callback_info info) {
+  napi_value args[1], result;
+  std::size_t count = 1;
+  napi_valuetype type;
+  if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok ||
+      count != 1 || napi_typeof(env, args[0], &type) != napi_ok || type != napi_function) {
+    napi_throw_type_error(env, nullptr, "Expected a photo-library save handler");
+    return nullptr;
+  }
+  if (app.publishImage != nullptr && app.env != nullptr) {
+    napi_delete_reference(app.env, app.publishImage);
+    app.publishImage = nullptr;
+  }
+  app.env = env;
+  if (napi_create_reference(env, args[0], 1, &app.publishImage) != napi_ok) {
+    napi_throw_error(env, nullptr, "Could not retain the photo-library save handler");
     return nullptr;
   }
   return napi_get_boolean(env, true, &result) == napi_ok ? result : nullptr;
@@ -504,6 +563,7 @@ void RegisterHarmonyAppHostApi(napi_env env, napi_value exports) {
       {"unmountSurface", nullptr, UnmountSurface, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"setAppDataDir", nullptr, SetAppDataDir, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"registerUiRequest", nullptr, RegisterUiRequest, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"registerPublishImage", nullptr, RegisterPublishImage, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"pickedDocumentFd", nullptr, PickedDocumentFd, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"pickedImageFd", nullptr, PickedImageFd, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"pickedBatch", nullptr, PickedBatch, nullptr, nullptr, nullptr, napi_default, nullptr},

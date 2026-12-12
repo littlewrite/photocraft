@@ -252,7 +252,17 @@ extension SmartFilterKind {
 /// like `DragKeyBox` in the adjustment panels.
 private final class FilterDragKeyBox: ObservableObject {
     @Published var key = "filter.drag:\(UUID().uuidString)"
-    func next() { key = "filter.drag:\(UUID().uuidString)" }
+    private var lastTick = Date.distantPast
+    func next() {
+        key = "filter.drag:\(UUID().uuidString)"
+        lastTick = Date()
+    }
+    /// A quiet spell separates one drag from the next, and merges a host's
+    /// gesture-less ticks (accessibility adjust) into one step.
+    func tick() {
+        if Date().timeIntervalSince(lastTick) > 1.5 { next() }
+        lastTick = Date()
+    }
 }
 
 /// The data-driven panel for the four desktop tools in 4.3. `run` is the
@@ -260,7 +270,6 @@ private final class FilterDragKeyBox: ObservableObject {
 struct DesktopToolPanel: View {
     var tool: DesktopTool
     var run: (String, String) -> String?
-    var close: () -> Void
     var hasSelection: Bool
     /// `layer.list` kind of the active layer. One-shot pixel commands do not
     /// apply to a group / text / adjustment layer, so the host passes it in and
@@ -340,6 +349,27 @@ struct DesktopToolPanel: View {
 
     private var smartFilterBody: some View {
         VStack(alignment: .leading, spacing: 6) {
+            // Parameters first, the filter tiles below them and the family
+            // switch pinned at the bottom: sliders and switches stay at the
+            // top, the way the reference editor stacks them. A filter with
+            // many parameters scrolls here instead of running off the phone.
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(currentFilter.params) { param in
+                        paramView(param)
+                    }
+                    PanelStrip {
+                        ForEach(shownFamily.filters) { kind in
+                            PanelTile(title: kind.title, symbol: kind.symbol,
+                                      isSelected: selectedFilter == kind.id) {
+                                chooseFilter(kind)
+                            }
+                            .accessibilityIdentifier("filter.kind.\(kind.id)")
+                        }
+                    }
+                }
+            }
+            .frame(height: smartFilterScrollHeight)
             // Family strip: 模糊 / 锐化 / 杂色 / 像素化 / 风格化 / 扭曲 / 其它.
             PanelStrip {
                 ForEach(SmartFilterKind.families) { family in
@@ -350,20 +380,6 @@ struct DesktopToolPanel: View {
                     .accessibilityIdentifier("filter.family.\(family.id)")
                 }
             }
-            // Filters of the active family: one row, scrolled.
-            PanelStrip {
-                ForEach(shownFamily.filters) { kind in
-                    PanelTile(title: kind.title, symbol: kind.symbol,
-                              isSelected: selectedFilter == kind.id) {
-                        chooseFilter(kind)
-                    }
-                    .accessibilityIdentifier("filter.kind.\(kind.id)")
-                }
-            }
-            // Parameters of the selected filter, shaped by each param's kind.
-            ForEach(currentFilter.params) { param in
-                paramView(param)
-            }
         }
         .onAppear {
             if let f = focusFamily,
@@ -373,6 +389,22 @@ struct DesktopToolPanel: View {
                 selectedFilter = family.filters[0].id
             }
         }
+    }
+
+    /// Height of the scrolling part: one row of filter tiles plus the selected
+    /// filter's parameter rows. Capped so a long list (波浪 has seven) scrolls
+    /// rather than taking the whole screen.
+    private var smartFilterScrollHeight: CGFloat {
+        var height: CGFloat = 56
+        for param in currentFilter.params {
+            switch param.kind {
+            case .slider: height += 50
+            case .options: height += 78
+            case .toggle: height += 44
+            }
+        }
+        height += CGFloat(currentFilter.params.count) * 6
+        return min(height, 230)
     }
 
     @ViewBuilder
@@ -390,6 +422,7 @@ struct DesktopToolPanel: View {
                     // Drag ticks arrive here, not in onEditingChanged; commit
                     // each tick so the filter actually changes. The shared
                     // coalesce key folds the whole drag into one undo step.
+                    dragKey.tick()
                     commitFilter(currentFilter)
                 }
             )

@@ -31,13 +31,18 @@ bool swiftOwned = false;
 bool sessionCreated = false;
 uint64_t surfaceWidth = 0;
 uint64_t surfaceHeight = 0;
+/// The window this module last handed to Swift. ArkUI can attach a new surface
+/// before destroying the old one, and both report the same size; only the
+/// pointer tells them apart.
+void* surfaceWindow = nullptr;
 
 void Attach(OH_NativeXComponent* component, void* window) {
     uint64_t width = 0;
     uint64_t height = 0;
     if (OH_NativeXComponent_GetXComponentSize(component, window, &width, &height) != 0 ||
         width == 0 || height == 0 ||
-        ((attached || swiftOwned) && width == surfaceWidth && height == surfaceHeight)) {
+        ((attached || swiftOwned) && window == surfaceWindow &&
+         width == surfaceWidth && height == surfaceHeight)) {
         return;
     }
     // The SwiftUI-hosted page has an app callback: its surface delegate owns
@@ -50,13 +55,19 @@ void Attach(OH_NativeXComponent* component, void* window) {
         const double pointsW = static_cast<double>(width) / scale;
         const double pointsH = static_cast<double>(height) / scale;
         if (token > 0) {
-            if (swiftOwned) {
+            if (swiftOwned && window == surfaceWindow) {
+                // Same window, new size: the engine keeps its device and
+                // navigation image.
                 harmonySurfaceDidChange(token, pointsW, pointsH, scale);
             } else {
+                // A different window replaces the old surface; release the
+                // engine's attachment to it before taking the new one.
+                if (swiftOwned) harmonySurfaceWillDestroy(token);
                 harmonySurfaceDidCreate(token, reinterpret_cast<std::uint64_t>(window),
                                         pointsW, pointsH, scale);
-                swiftOwned = true;
             }
+            swiftOwned = true;
+            surfaceWindow = window;
             surfaceWidth = width;
             surfaceHeight = height;
             OH_LOG_Print(LOG_APP, LOG_INFO, kLogDomain, kLogTag,
@@ -67,6 +78,7 @@ void Attach(OH_NativeXComponent* component, void* window) {
         }
     }
     attached = pc_engine_attach(window, width, height) == 0;
+    surfaceWindow = window;
     surfaceWidth = width;
     surfaceHeight = height;
     OH_LOG_Print(LOG_APP, LOG_INFO, kLogDomain, kLogTag,
@@ -77,7 +89,12 @@ void Attach(OH_NativeXComponent* component, void* window) {
     if (sessionCreated) pc_engine_present();
 }
 
-void Detach(OH_NativeXComponent*, void*) {
+void Detach(OH_NativeXComponent*, void* window) {
+    // A surface replaced by a newer one is destroyed after the new attach;
+    // that destroy must not tear down the window now in use.
+    if (swiftOwned && window != nullptr && window != surfaceWindow) {
+        return;
+    }
     if (swiftOwned) {
         const std::int32_t token = photocraftHarmonySurfaceToken();
         if (token > 0) harmonySurfaceWillDestroy(token);
@@ -85,6 +102,7 @@ void Detach(OH_NativeXComponent*, void*) {
     }
     if (attached) pc_engine_detach();
     attached = false;
+    surfaceWindow = nullptr;
     surfaceWidth = 0;
     surfaceHeight = 0;
 }

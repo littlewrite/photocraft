@@ -31,6 +31,17 @@ final class PhotoCraftUITests: XCTestCase {
         app.buttons["editor.panel.close"].tap()
     }
 
+    /// Camera discovery is a root tab: the rail on a wide window, the bottom
+    /// tabs on a phone. There is no close button to leave it.
+    private func leaveCameraDiscovery(_ app: XCUIApplication) {
+        let rail = app.buttons["camera.rail.library"]
+        if rail.waitForExistence(timeout: 5) {
+            rail.tap()
+        } else {
+            app.buttons["camera.tab.library"].tap()
+        }
+    }
+
     /// 编辑 opens the crop sub-tool; its entry row switches to 旋转.
     private func openTransform(_ app: XCUIApplication) {
         app.buttons["编辑"].tap()
@@ -490,7 +501,9 @@ final class PhotoCraftUITests: XCTestCase {
         field.tap()
         field.typeText("Hello")
         XCTAssertEqual(field.value as? String, "Hello", "field did not commit the typed text")
-        app.buttons["text.create"].tap()
+        let done = app.buttons["editor.panel.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "the foot must offer ✓ 添加文字")
+        done.tap()
         app.buttons["图层"].tap()
         let layerTitle = app.staticTexts.matching(
             NSPredicate(format: "label BEGINSWITH '图层 '")
@@ -761,16 +774,20 @@ final class PhotoCraftUITests: XCTestCase {
     /// 用作选区, closing the sheet and dragging 亮度 creates a masked layer.
     func testAISubjectSelectionFeedsAdjustment() throws {
         let app = launch("ai-subject-ui")
-        XCTAssertTrue(app.staticTexts["选区"].waitForExistence(timeout: 30),
-                      "AI sheet did not open")
+        // The panel has no header of its own: the foot's ✓ closes it and keeps
+        // the scope, which is the only way a selection panel commits.
+        XCTAssertTrue(app.buttons["保留选区"].waitForExistence(timeout: 30),
+                      "selection panel did not open")
+        XCTAssertFalse(app.buttons["关闭"].exists,
+                       "selection panel must not carry its own close button")
         XCTAssertTrue(app.staticTexts["人物蒙版"].waitForExistence(timeout: 15),
                       "synthetic subject mask did not arrive")
         app.buttons["用作选区"].tap()
         XCTAssertTrue(app.buttons["已设为选区"].waitForExistence(timeout: 5),
                       "selection was not applied")
-        app.buttons["关闭"].tap()
+        app.buttons["保留选区"].tap()
         XCTAssertTrue(app.buttons["调色"].waitForExistence(timeout: 10),
-                      "editor did not return after closing the AI sheet")
+                      "editor did not return after closing the selection panel")
         app.buttons["调色"].tap()
         let slider = app.sliders.element(boundBy: 0)
         XCTAssertTrue(slider.waitForExistence(timeout: 10), "adjustment slider missing")
@@ -1213,8 +1230,13 @@ final class PhotoCraftUITests: XCTestCase {
         app.buttons["editor.library"].tap()
         XCTAssertTrue(app.buttons["navigation.camera"].waitForExistence(timeout: 5))
         app.buttons["navigation.camera"].tap()
-        XCTAssertTrue(app.buttons["关闭相机"].waitForExistence(timeout: 10))
-        app.buttons["关闭相机"].tap()
+        XCTAssertTrue(app.staticTexts["查找可连接的相机"].waitForExistence(timeout: 10),
+                      "camera discovery did not open")
+        // A root tab, not a modal page: discovery offers 图库/相机/项目, never
+        // a close button.
+        XCTAssertFalse(app.buttons["关闭相机"].exists,
+                       "camera discovery must not present a modal close")
+        leaveCameraDiscovery(app)
         XCTAssertTrue(app.buttons["navigation.library"].waitForExistence(timeout: 5))
         print("LIBRARY ACCESSIBILITY:\n\(app.debugDescription)")
     }
@@ -1234,11 +1256,12 @@ final class PhotoCraftUITests: XCTestCase {
                           "missing 细节 adjustment \(id)")
         }
         app.buttons["detail.apply.invert"].tap()
-        let status = app.staticTexts["detail.status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-        XCTAssertTrue(status.label.contains("反相 · 图层"),
-                      "invert must create a real adjustment layer: \(status.label)")
-        app.buttons["完成调整"].tap()
+        // A successful adjustment is silent, so the layer list is the evidence:
+        // the invert layer exists, and one Undo removes it.
+        app.buttons["图层"].tap()
+        XCTAssertTrue(app.staticTexts["反相"].waitForExistence(timeout: 5),
+                      "invert must create a real adjustment layer")
+        app.buttons["关闭图层"].tap()
         app.buttons["撤销"].tap()
         app.buttons["图层"].tap()
         XCTAssertFalse(app.staticTexts["反相"].exists,
@@ -1387,10 +1410,14 @@ final class PhotoCraftUITests: XCTestCase {
         XCTAssertFalse(status.exists, "editing params must not report anything")
     }
 
-    /// Content-Aware Fill is gated on a selection: without one the tile is
-    /// disabled and says why; after drawing a rect it runs in one step.
+    /// Content-Aware Fill is gated on a selection and on a pixel layer: without
+    /// either the tile is disabled; after selecting the raster layer and
+    /// drawing a rect it runs in one step.
     func testContentAwareNeedsSelection() throws {
         let app = launch("studio")
+        // Content-aware only acts on pixels, so the test's subject is the
+        // Background raster, not the fixture's active Scene group.
+        selectBackgroundLayer(app)
         app.buttons["消除"].tap()
         XCTAssertTrue(app.buttons["contentAware.apply"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["contentAware.apply"].value as? String, "不可用",
@@ -1411,10 +1438,11 @@ final class PhotoCraftUITests: XCTestCase {
         XCTAssertNotEqual(app.buttons["contentAware.apply"].value as? String, "不可用",
                           "content-aware must be enabled with a selection")
         app.buttons["contentAware.apply"].tap()
-        let status = app.staticTexts["desktop.status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-        XCTAssertTrue(status.label.contains("消除"),
-                      "content-aware must report its result: \(status.label)")
+        // Success is silent: the filled layer is the evidence. A New Layer
+        // output is named like Duplicate Layer's, "<source> copy".
+        app.buttons["图层"].tap()
+        XCTAssertTrue(app.staticTexts["Background copy"].waitForExistence(timeout: 5),
+                      "content-aware must create a filled layer")
     }
 
     /// Perspective crop uses a centred quad and produces a rectified document.

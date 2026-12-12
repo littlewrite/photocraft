@@ -308,11 +308,16 @@ final class CanvasController: ObservableObject, AndroidNativeSurfaceDelegate {
             backend = attached ? pc_engine_backend() : 0
             proxyReady = attached && pc_engine_proxy_ready() == 1
             proxyLongEdge = 0
+            if attached { presentDocument() }
         }
         if result == 0 {
             surfaceWidth = width
             surfaceHeight = height
             needsPresent = docReady
+            // A resize replaces the swapchain, whose contents are undefined
+            // until the next draw. Hosts without a permanent vsync pump
+            // (Harmony) need that frame scheduled here.
+            schedulePresent()
             lastStatus = "surface: resized \(width)x\(height)"
         } else {
             attached = false
@@ -654,12 +659,18 @@ final class CanvasController: ObservableObject, AndroidNativeSurfaceDelegate {
     }
 
     /// After a panel that previewed at a smaller proxy, rebuild at navigation
-    /// resolution so the canvas does not stay soft.
+    /// resolution so the canvas does not stay soft. Always asks for one frame:
+    /// the panel covered the window surface on some hosts, and a host without a
+    /// permanent vsync pump (Harmony) would otherwise leave it black until the
+    /// next edit scheduled a frame.
     func restoreNavigationProxy() {
-        guard attached, docReady, (pendingAdjustmentEdge ?? proxyLongEdge) != 2048 else { return }
-        if usesAdjustmentPreview, requestAdjustmentPreview(longEdge: 2048) { return }
-        _ = buildProxy(longEdge: 2048)
+        guard attached, docReady else { return }
+        if (pendingAdjustmentEdge ?? proxyLongEdge) != 2048 {
+            if usesAdjustmentPreview, requestAdjustmentPreview(longEdge: 2048) { return }
+            _ = buildProxy(longEdge: 2048)
+        }
         needsPresent = true
+        schedulePresent()
     }
 
     /// Read the size from the engine after the active document changes.
@@ -765,8 +776,9 @@ struct CameraPanelHost: View {
     }
 
     private var discovery: some View {
+        // The camera is a root tab: 图库/相机/项目 switch the page, so the
+        // discovery page has no close button of its own.
         CameraDiscoveryView(
-            close: close,
             connect: { host, port in
                 let params = "{\"mode\":\"wifi\",\"host\":\(cameraJSONString(host)),\"port\":\(port)}"
                 source = .tether
@@ -1330,7 +1342,6 @@ struct AIPoseOverlay: View {
 }
 
 struct AIPanel: View {
-    var close: () -> Void
     var onResult: ([AIBox], [AIPosePoint]) -> Void
     /// True while the document selection is the active scope; false when the
     /// panel cleared it. The host shows the scope chip from this.
@@ -1370,7 +1381,6 @@ struct AIPanel: View {
             onApplySelection: { applySelection() },
             onSelectRegion: { applyRegion($0) },
             onClearSelection: { clearSelection() },
-            onClose: close,
             onFeather: onFeather,
             onApplyFeather: onApplyFeather,
             onInvert: onInvert,
@@ -1518,6 +1528,20 @@ struct PhotoCraftDemoView: View {
     @State private var selectionDragRect: CGRect = .zero
     @State private var selectionDragPoints: [CGPoint] = []
     @State private var showText = false
+    /// The 文字 draft lives here, not in the panel: the foot's ✓ commits it and
+    /// stays disabled until there is text.
+    @State private var textDraft = ""
+    @State private var textSize: Double = 72
+    @State private var textColorIndex = 0
+    @State private var textAlignIndex = 1
+    @State private var textCommitTick = 0
+    /// 滤镜 carries its nine presets in the foot, like the iOS reference; each
+    /// preset is one Color Lookup layer, so switching presets edits that layer
+    /// and the session is one undo step from the baseline it opened on.
+    @State private var filterMode = false
+    @State private var filterBaseline: Int?
+    @State private var filterChoice = 0
+    @State private var filterLayer: Int?
     @State private var showHistory = false
     /// The desktop-tool panel (smart filters / corrections / content-aware / perspective).
     @State private var showDesktopTool = false
@@ -1633,24 +1657,13 @@ struct PhotoCraftDemoView: View {
                 // mounted while a panel is open. 文字 is one of them: it sits in
                 // the same inspector slot as 滤镜/校正, not in a card of its own.
                 if showAI {
-                    // The card is pinned to the bottom via a bottom-aligned
-                    // frame instead of a Spacer-filled full-screen sheet: on
-                    // CrossSwift/Android a full-screen container hit-tests and
-                    // swallows the canvas drag that rect/lasso need. Detection
-                    // mode keeps the tint; draw methods drop it so the canvas
-                    // above the card stays directly touchable.
-                    VStack {
-                        if selectionMethod == "ai" {
-                            Color.black.opacity(0.24)
-                                .allowsHitTesting(false)
-                        }
-                        AIPanel(close: {
-                            guardPanelTap()
-                            showAI = false
-                            // AI edits preview at 1024; restore the navigation size
-                            // once the panel is out of the way.
-                            sharedCanvas.restoreNavigationProxy()
-                        }, onResult: { boxes, points in
+                    // Pinned to the bottom instead of a Spacer-filled
+                    // full-screen sheet: on CrossSwift/Android a full-screen
+                    // container hit-tests and swallows the canvas drag that
+                    // rect/lasso need. It is a flush drawer ending on the foot,
+                    // like the other tool panels, not a floating dialog.
+                    EditorPanelSurface {
+                        AIPanel(onResult: { boxes, points in
                             aiBoxes = boxes
                             aiPoints = points
                         }, onSelectionChanged: { active in
@@ -1665,14 +1678,9 @@ struct PhotoCraftDemoView: View {
                            modifyRadius: selectionModifyRadius,
                            onModifyRadius: { selectionModifyRadius = $0 },
                            onModify: { applySelectionModify($0) })
-                        .frame(maxWidth: 560, maxHeight: 420)
-                        .background(MobileStyle.chrome)
-                        .clipShape(RoundedRectangle(cornerRadius: MobileStyle.cornerRadius))
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 68)
                     }
+                    .padding(.bottom, EditorDock.height)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .environment(\.colorScheme, .dark)
                 }
                 if showHistory {
                     HistoryPanel(rows: historyRows,
@@ -1710,6 +1718,9 @@ struct PhotoCraftDemoView: View {
         cropMode = false
         moveMode = false
         showHistory = false
+        filterMode = false
+        filterBaseline = nil
+        filterLayer = nil
         navigation.editing = false
     }
 
@@ -1814,7 +1825,15 @@ struct PhotoCraftDemoView: View {
         showTransform = panel == .transform
         showDesktopTool = panel == .desktopTool
         showText = panel == .text
+        if panel == .text { resetTextDraft() }
         if panel == nil { sharedCanvas.restoreNavigationProxy() }
+    }
+
+    private func resetTextDraft() {
+        textDraft = ""
+        textSize = 72
+        textColorIndex = 0
+        textAlignIndex = 1
     }
 
     private func undoDocument() {
@@ -1858,6 +1877,13 @@ struct PhotoCraftDemoView: View {
             sharedCanvas.restoreNavigationProxy()
         }
         if showHistory { closeHistory() }
+        if filterMode {
+            // Leaving the filter tool keeps the layer it created; only the
+            // preset session ends.
+            filterMode = false
+            filterBaseline = nil
+            filterLayer = nil
+        }
         showActions = false
         selectInspector(nil)
     }
@@ -1918,6 +1944,56 @@ struct PhotoCraftDemoView: View {
         jumpHistory(to: baseline)
     }
 
+    /// A filter preview is one Color Lookup adjustment layer. Choosing another
+    /// preset edits that layer; 原图 puts the document back to the session's
+    /// baseline. ✕ reverts the session, ✓ keeps the chosen look.
+    private func applyFilter(_ index: Int) {
+        guard let baseline = filterBaseline else { return }
+        guard index > 0 else {
+            if let now = currentHistoryIndex(), now > baseline {
+                jumpHistory(to: baseline)
+            }
+            filterLayer = nil
+            filterChoice = 0
+            refreshLayers()
+            return
+        }
+        let key = "filter:\(UUID().uuidString)"
+        let lut = pcFilterPresets[index].lut ?? "none"
+        if let id = filterLayer {
+            let reply = adjustCommand("layer.setAdjustment",
+                                      "{\"layer\":\(id),\"lut\":\"\(lut)\",\"coalesce\":\"\(key)\"}")
+            if reply?.contains("\"ok\":true") == true {
+                filterChoice = index
+            } else {
+                engineStatus = "切换滤镜失败"
+            }
+        } else {
+            let reply = adjustCommand(
+                "layer.newAdjustmentLayer.colorLookup",
+                "{\"lut\":\"\(lut)\",\"name\":\"滤镜\",\"coalesce\":\"\(key)\",\"keepSelection\":true}")
+            if let id = AdjustPanel.layerID(from: reply ?? "") {
+                filterLayer = id
+                filterChoice = index
+            } else {
+                engineStatus = "无法创建滤镜图层"
+            }
+        }
+        refreshLayers()
+    }
+
+    private func closeFilter(revert: Bool) {
+        defer {
+            filterBaseline = nil
+            filterLayer = nil
+            filterMode = false
+            refreshLayers()
+        }
+        guard revert, let baseline = filterBaseline,
+              let now = currentHistoryIndex(), now > baseline else { return }
+        jumpHistory(to: baseline)
+    }
+
     private func closeTransform(revert: Bool) {
         defer {
             transformBaseline = nil
@@ -1935,6 +2011,11 @@ struct PhotoCraftDemoView: View {
         if showText {
             return AnyView(TextPanel(
                 documentSize: canvas.documentSize,
+                text: $textDraft,
+                size: $textSize,
+                colorIndex: $textColorIndex,
+                alignIndex: $textAlignIndex,
+                commitTick: textCommitTick,
                 run: { command, params in adjustCommand(command, params) },
                 present: {
                     sharedCanvas.noteDocumentChanged()
@@ -1944,20 +2025,18 @@ struct PhotoCraftDemoView: View {
         }
         if showLayers {
             return AnyView(LayersPanel(rows: layers, status: layerStatus,
-                close: { selectInspector(nil) },
                 run: { command, params in layerCommand(command, params) },
                 move: {
                     selectInspector(nil)
                     moveMode = true
                     engineStatus = "移动：拖动画面里的图层"
                 },
-                showsHeader: false))
+                maxHeight: 280))
         }
         if showDesktopTool {
             return AnyView(DesktopToolPanel(
                 tool: desktopTool,
                 run: { command, params in adjustCommand(command, params) },
-                close: { selectInspector(nil) },
                 hasSelection: selectionActive,
                 activeLayerKind: layers.first(where: { $0.active })?.kind ?? "",
                 documentSize: canvas.documentSize,
@@ -1966,25 +2045,21 @@ struct PhotoCraftDemoView: View {
         }
         if showAdjust && adjustCategory == .detail {
             return AnyView(DetailAdjustPanel(
-                close: { closeAdjust(revert: true) },
                 run: { command, params in adjustCommand(command, params) },
                 appliesToSelection: selectionActive))
         }
         if showAdjust {
-            return AnyView(AdjustPanel(close: { closeAdjust(revert: true) },
+            return AnyView(AdjustPanel(
                 run: { command, params in adjustCommand(command, params) },
                 hasFastPreview: { sharedCanvas.usesAdjustmentPreview },
-                showsHeader: false,
                 shownCategory: adjustCategory,
                 appliesToSelection: selectionActive))
         }
         if showTransform {
             return AnyView(TransformPanel(
                 layerID: layers.first(where: { $0.active })?.id,
-                layerName: layers.first(where: { $0.active })?.name ?? "",
                 unavailableReason: layers.first(where: { $0.active })?.transformUnavailableReason
                     ?? (layers.contains(where: { $0.active }) ? nil : "Select a layer first."),
-                close: { if !canvas.editorCommandBusy { selectInspector(nil) } },
                 run: { command, params in adjustCommand(command, params) },
                 runTransform: { params, completion in
                     sharedCanvas.enqueueTransform(params: params) { reply in
@@ -1992,7 +2067,6 @@ struct PhotoCraftDemoView: View {
                         completion(reply)
                     }
                 },
-                showsHeader: false,
                 commander: transformCommander))
         }
         return AnyView(EmptyView())
@@ -2022,10 +2096,15 @@ struct PhotoCraftDemoView: View {
                               || showDesktopTool || showText,
                               overlaysCanvas: true,
                               // 文字 needs room for the field, the size slider, the
-                              // colour and alignment strips and the create button;
-                              // a 200 pt slot clipped the field and the button.
-                              inspectorHeight: showLayers ? 300
-                                  : (showText ? 340 : (showAdjust ? 180 : 200))) {
+                              // colour and alignment strips and the create button.
+                              // 细节 and the smart filter library keep their own
+                              // scroll area, so the slot only bounds them; a short
+                              // panel is placed on the foot instead of the top.
+                              inspectorHeight: showLayers ? 360
+                                  : (showText ? 340
+                                     : (showAdjust ? (adjustCategory == .detail ? 360 : 180)
+                                        : (showDesktopTool ? 340
+                                           : (showTransform ? 320 : 200))))) {
                 ZStack {
                     AndroidNativeSurface(token: sharedCanvas.token, active: true, revision: revision)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2156,7 +2235,11 @@ struct PhotoCraftDemoView: View {
                     close: footClose,
                     doneLabel: footDoneLabel,
                     done: footDone,
-                    doneEnabled: showAI ? selectionActive : (cropMode ? cropCanApply : true),
+                    doneEnabled: showAI ? selectionActive
+                        : (cropMode ? cropCanApply
+                           : (showText
+                              ? !textDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              : true)),
                     caption: footCaption,
                     entries: footEntries,
                     selectedEntry: footEntrySelection,
@@ -2174,6 +2257,7 @@ struct PhotoCraftDemoView: View {
 
     private var isEditSession: Bool {
         showAdjust || cropMode || showLayers || showTransform || moveMode || showDesktopTool || showText || showAI
+            || filterMode
     }
 
     /// True while a panel covers the canvas and the canvas must not pan. Kept
@@ -2190,6 +2274,7 @@ struct PhotoCraftDemoView: View {
 
     private var footEntries: [EditorGroupEntry] {
         if showDesktopTool { return DesktopTool.allCases.map { EditorGroupEntry(title: $0.shortTitle) } }
+        if filterMode { return EditorGroup.filter.entries }
         if cropMode || showTransform { return EditorGroup.edit.entries }
         if showAdjust { return EditorGroup.color.entries }
         if showAI { return EditorGroup.selection.entries }
@@ -2198,6 +2283,7 @@ struct PhotoCraftDemoView: View {
 
     private var footEntrySelection: Int? {
         if showDesktopTool { return DesktopTool.allCases.firstIndex(of: desktopTool) }
+        if filterMode { return filterChoice }
         if cropMode { return 0 }
         if showTransform { return 1 }
         if showAI { return ["ai", "rect", "lasso"].firstIndex(of: selectionMethod) }
@@ -2215,6 +2301,10 @@ struct PhotoCraftDemoView: View {
     private func selectFootEntry(_ index: Int) {
         if showDesktopTool {
             if index < DesktopTool.allCases.count { desktopTool = DesktopTool.allCases[index] }
+            return
+        }
+        if filterMode {
+            applyFilter(index)
             return
         }
         if showAI {
@@ -2252,9 +2342,11 @@ struct PhotoCraftDemoView: View {
             beginCrop()
         case .filter:
             dismissPanels()
-            desktopTool = .smartFilter
-            desktopFocusFamily = nil
-            DispatchQueue.main.async { selectInspector(.desktopTool) }
+            refreshLayers()
+            filterBaseline = currentHistoryIndex()
+            filterChoice = 0
+            filterLayer = nil
+            filterMode = true
         case .mosaic:
             dismissPanels()
             desktopTool = .smartFilter
@@ -2400,17 +2492,27 @@ struct PhotoCraftDemoView: View {
             transformCommander.apply?()
             closeTransform(revert: false)
         }
+        if filterMode { closeFilter(revert: false) }
         moveMode = false
         refreshLayers()
         DispatchQueue.main.async { selectInspector(.layers) }
+    }
+
+    /// The foot owns both ways out of the selection panel, so the panel needs
+    /// no close button of its own: ✓ keeps the scope, ✕ drops it, and both
+    /// put the navigation preview back.
+    private func closeSelectionPanel(clearScope: Bool) {
+        guardPanelTap()
+        if clearScope { clearSelection() }
+        showAI = false
+        sharedCanvas.restoreNavigationProxy()
     }
 
     private func footClose() {
         if showAI {
             // ✕ ends the scope, not just the panel: a selection that stayed
             // after a panel closed would still mask the next edit.
-            clearSelection()
-            showAI = false
+            closeSelectionPanel(clearScope: true)
         } else if moveMode {
             moveMode = false
             engineStatus = "移动关闭"
@@ -2420,6 +2522,11 @@ struct PhotoCraftDemoView: View {
             closeAdjust(revert: true)
         } else if showTransform {
             closeTransform(revert: true)
+        } else if filterMode {
+            closeFilter(revert: true)
+        } else if showText {
+            resetTextDraft()
+            selectInspector(nil)
         } else {
             selectInspector(nil)
         }
@@ -2431,6 +2538,7 @@ struct PhotoCraftDemoView: View {
         if cropMode { return "取消" }
         if showAdjust { return "收起" }
         if showLayers { return "关闭图层" }
+        if filterMode { return "取消滤镜" }
         if showText { return "关闭文字" }
         if showDesktopTool { return "关闭" }
         return "取消变换"
@@ -2449,11 +2557,13 @@ struct PhotoCraftDemoView: View {
         if cropMode { return "应用裁切" }
         if showAdjust { return "完成调整" }
         if showTransform { return "应用变换" }
+        if filterMode { return "应用滤镜" }
+        if showText { return "添加文字" }
         return nil
     }
 
     private var footDone: (() -> Void)? {
-        if showAI { return { showAI = false } }
+        if showAI { return { closeSelectionPanel(clearScope: false) } }
         if cropMode { return { applyCrop() } }
         if showAdjust { return { closeAdjust(revert: false) } }
         if showTransform {
@@ -2462,6 +2572,8 @@ struct PhotoCraftDemoView: View {
                 closeTransform(revert: false)
             }
         }
+        if filterMode { return { closeFilter(revert: false) } }
+        if showText { return { textCommitTick += 1 } }
         return nil
     }
 
@@ -2714,9 +2826,16 @@ struct PhotoCraftDemoView: View {
             return
         }
         let published = path.withCString { pc_android_publish_image($0) }
-        engineStatus = published == 0
-            ? "已导出到相册 · \(bytes / 1024) KB"
-            : "导出失败：相册 \(published) · \(path)"
+        if published == 0 {
+            engineStatus = "已导出到相册 · \(bytes / 1024) KB"
+        } else if published == -2 {
+            // The host handed the file to a system save dialog and cannot
+            // know yet whether the person confirms, so it does not claim the
+            // photo is in the library.
+            engineStatus = "已交给系统相册保存 · \(bytes / 1024) KB"
+        } else {
+            engineStatus = "导出失败：相册 \(published) · \(path)"
+        }
     }
 
     private func runEngineSmoke(command: String) -> String {

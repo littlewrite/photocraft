@@ -4,6 +4,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
+"$here/../tools/panel-audit.sh"
 app=$(cd "$here/.." && pwd)
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 target=${IOS_TARGET:-arm64-apple-ios18.5-simulator}

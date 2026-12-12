@@ -1,6 +1,6 @@
 import { common, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
-import { fileIo, picker } from '@kit.CoreFileKit';
+import { fileIo, fileUri, picker } from '@kit.CoreFileKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import nativeApp from 'libentry.so';
@@ -26,6 +26,13 @@ export default class EntryAbility extends UIAbility {
       if (what !== 'open' && what !== 'photo' && what !== 'library-select' &&
           what !== 'batch-select' && what !== 'photo-layer') return false;
       void this.pickAndOpen(what);
+      return true;
+    });
+    // The shared tree exports a finished render to a sandbox JPEG and asks the
+    // ability to put it in the photo library. The media library grants write
+    // access through its own dialog, so the save is asynchronous.
+    nativeApp.registerPublishImage((path: string): boolean => {
+      void this.saveToGallery(path);
       return true;
     });
     // The shared SwiftUI tree is the only editor now; `want` is kept in the
@@ -125,6 +132,40 @@ export default class EntryAbility extends UIAbility {
       this.reportMultiCancelled(what);
     } finally {
       this.picking = false;
+    }
+  }
+
+  /// The shared editor renders the document to a JPEG inside the app sandbox,
+  /// then calls here. The photo library grants write access through a system
+  /// dialog, so the app copies the sandbox file into the URI it hands back.
+  private async saveToGallery(path: string): Promise<void> {
+    try {
+      const helper = photoAccessHelper.getPhotoAccessHelper(this.context);
+      const sourceUri = fileUri.getUriFromPath(path);
+      const config: photoAccessHelper.PhotoCreationConfig = {
+        title: `PhotoCraft-${Date.now()}`,
+        fileNameExtension: 'jpg',
+        photoType: photoAccessHelper.PhotoType.IMAGE,
+      };
+      const targets = await helper.showAssetsCreationDialog([sourceUri], [config]);
+      if (targets.length === 0) {
+        hilog.info(0x0000, PLUGIN_TAG, `save to gallery cancelled: ${path}`);
+        return;
+      }
+      const source = await fileIo.open(sourceUri, fileIo.OpenMode.READ_ONLY);
+      try {
+        const target = await fileIo.open(targets[0], fileIo.OpenMode.WRITE_ONLY);
+        try {
+          fileIo.copyFileSync(source.fd, target.fd);
+        } finally {
+          fileIo.closeSync(target);
+        }
+      } finally {
+        fileIo.closeSync(source);
+      }
+      hilog.info(0x0000, PLUGIN_TAG, `saved to gallery: ${targets[0]}`);
+    } catch (error) {
+      hilog.error(0x0000, PLUGIN_TAG, `save to gallery failed: ${JSON.stringify(error)}`);
     }
   }
 

@@ -159,7 +159,6 @@ public struct SelectionPanel: View {
     public var onApplySelection: () -> Void
     public var onSelectRegion: (Int) -> Void
     public var onClearSelection: () -> Void
-    public var onClose: () -> Void
     public var onFeather: (Double) -> Void = { _ in }
     public var onApplyFeather: () -> Void = {}
     public var onInvert: () -> Void = {}
@@ -183,7 +182,6 @@ public struct SelectionPanel: View {
                 onApplySelection: @escaping () -> Void,
                 onSelectRegion: @escaping (Int) -> Void,
                 onClearSelection: @escaping () -> Void,
-                onClose: @escaping () -> Void,
                 onFeather: @escaping (Double) -> Void = { _ in },
                 onApplyFeather: @escaping () -> Void = {},
                 onInvert: @escaping () -> Void = {},
@@ -204,7 +202,6 @@ public struct SelectionPanel: View {
         self.onApplySelection = onApplySelection
         self.onSelectRegion = onSelectRegion
         self.onClearSelection = onClearSelection
-        self.onClose = onClose
         self.onFeather = onFeather
         self.onApplyFeather = onApplyFeather
         self.onInvert = onInvert
@@ -234,21 +231,6 @@ public struct SelectionPanel: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text("选区")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(MobileStyle.chromeLabel)
-                Text(backendTitle)
-                    .font(.system(size: 11))
-                    .foregroundColor(MobileStyle.chromeSecondary)
-                Spacer(minLength: 8)
-                Button("关闭") { onClose() }
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundColor(MobileStyle.accent)
-                    .frame(minWidth: 44, minHeight: 28, alignment: .trailing)
-                    .buttonStyle(.plain)
-            }
-
             if method == "ai" {
                 detection
             } else {
@@ -264,6 +246,8 @@ public struct SelectionPanel: View {
             }
         }
         .editorPanel()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("选区")
     }
 
     private var detection: some View {
@@ -284,6 +268,11 @@ public struct SelectionPanel: View {
                     .font(.system(size: 12))
                     .foregroundColor(MobileStyle.chromeLabel)
                     .monospacedDigit()
+                // The detection backend, where the old in-panel header carried
+                // it; the tool's name lives in the dock, not in a panel title.
+                Text(backendTitle)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(MobileStyle.chromeSecondary)
                 if snapshot.state == "running" {
                     Button("取消") { onCancel() }
                         .font(.system(size: 12, weight: .semibold))

@@ -348,19 +348,6 @@ struct ImportApprovalPrompt: Identifiable {
     let required: UInt64
 }
 
-/// Bind the layer summaries so command results reach the active inspector.
-private struct LayerSheet: View {
-    @Binding var rows: [LayerRow]
-    @Binding var status: String
-    var close: () -> Void
-    var run: (String, String) -> Void
-
-    var body: some View {
-        LayersPanel(rows: rows, status: status, close: close, run: run)
-            .padding()
-    }
-}
-
 struct ContentView: View {
     @ObservedObject private var canvas = IOSCanvas.shared
     @StateObject private var library = MobileLibrary(root:
@@ -369,6 +356,11 @@ struct ContentView: View {
         ProcessInfo.processInfo.environment["PC_UI_ACTION"].map { !$0.hasPrefix("library") } ?? false)
     @State private var showActions = false
     @State private var showLibraryPicker = false
+    /// The 图库 import card offers both sources its subtitle promises: photos
+    /// live in the album, documents in Files.
+    @State private var showImportChoices = false
+    @State private var showAlbumImport = false
+    @State private var albumItems: [PhotosPickerItem] = []
     @State private var pendingOpen: MobileOpenRequest?
     @State private var currentProject: String?
 
@@ -416,6 +408,13 @@ struct ContentView: View {
     @State private var selectionDragRect: CGRect = .zero
     @State private var selectionDragPoints: [CGPoint] = []
     @State private var showText = false
+    /// The 文字 draft lives here, not in the panel: the foot's ✓ commits it and
+    /// stays disabled until there is text.
+    @State private var textDraft = ""
+    @State private var textSize: Double = 72
+    @State private var textColorIndex = 0
+    @State private var textAlignIndex = 1
+    @State private var textCommitTick = 0
     @State private var filterMode = false
     @State private var filterBaseline: Int?
     @State private var filterChoice = 0
@@ -430,7 +429,6 @@ struct ContentView: View {
     @StateObject private var batch = BatchController()
     @State private var showBatch = false
     @State private var pendingBatchPhoto: String?
-    @State private var pendingSessionBatch: [String]?
     @State private var showBatchPicker = false
     @State private var showPhotoPicker = false
     @State private var photoItem: PhotosPickerItem?
@@ -473,15 +471,34 @@ struct ContentView: View {
             else { batch.importing = true }
             let root = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("BatchSources").appendingPathComponent(UUID().uuidString)
+            // A project picked in 图库 lands in 项目, where its card opens it;
+            // photos and foreign documents stay in the photo grid.
+            let projectsRoot = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Projects")
             let controller = batch
             let photoLibrary = library
             DispatchQueue.global(qos: .userInitiated).async {
                 var paths: [String] = []
+                var projects: [String] = []
                 var failures: [String] = []
                 for (index, url) in urls.enumerated() {
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     do {
+                        if url.pathExtension.lowercased() == "pcraft" {
+                            try FileManager.default.createDirectory(at: projectsRoot,
+                                                                    withIntermediateDirectories: true)
+                            var target = projectsRoot.appendingPathComponent(url.lastPathComponent)
+                            if FileManager.default.fileExists(atPath: target.path) {
+                                let base = target.deletingPathExtension().lastPathComponent
+                                let suffix = String(UUID().uuidString.prefix(8))
+                                target = projectsRoot.appendingPathComponent(
+                                    base + "-" + suffix + ".pcraft")
+                            }
+                            try FileManager.default.copyItem(at: url, to: target)
+                            projects.append(target.path)
+                            continue
+                        }
                         let folder = root.appendingPathComponent(String(index))
                         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                         let target = folder.appendingPathComponent(url.lastPathComponent)
@@ -491,10 +508,12 @@ struct ContentView: View {
                     } catch { failures.append("\(url.lastPathComponent): \(error.localizedDescription)") }
                 }
                 let imported = paths
+                let addedProjects = projects
                 let message = failures.joined(separator: "\n")
                 DispatchQueue.main.async {
                     if intoLibrary {
                         photoLibrary.add(imported)
+                        for path in addedProjects { photoLibrary.recordProject(path) }
                         photoLibrary.importing = false
                         if !message.isEmpty { photoLibrary.error = message }
                     } else { controller.receive(imported, error: message) }
@@ -503,10 +522,43 @@ struct ContentView: View {
         }
     }
 
+    /// An album photo has no file URL: copy its bytes into the library's own
+    /// folder so the grid keeps working after the picker's grant ends. It takes
+    /// the same destination shape as a Files import.
+    private func importAlbum(_ items: [PhotosPickerItem]) {
+        library.importing = true
+        library.error = ""
+        let root = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("BatchSources").appendingPathComponent(UUID().uuidString)
+        Task { @MainActor in
+            defer { albumItems = [] }
+            var paths: [String] = []
+            var failures: [String] = []
+            for (index, item) in items.enumerated() {
+                do {
+                    guard let data = try await item.loadTransferable(type: Data.self) else {
+                        failures.append("相册：无法读取所选照片")
+                        continue
+                    }
+                    let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+                    let folder = root.appendingPathComponent(String(index))
+                    try FileManager.default.createDirectory(at: folder,
+                                                            withIntermediateDirectories: true)
+                    let target = folder.appendingPathComponent("photo-\(index).\(ext)")
+                    try data.write(to: target, options: .atomic)
+                    makeLibraryThumbnail(target)
+                    paths.append(target.path)
+                } catch { failures.append("相册：\(error.localizedDescription)") }
+            }
+            library.add(paths)
+            library.importing = false
+            if !failures.isEmpty { library.error = failures.joined(separator: "\n") }
+        }
+    }
+
     private var fixturePath: String? {
         Bundle.main.path(forResource: "triangle", ofType: "pcraft")
     }
-
     private var redPath: String? {
         Bundle.main.path(forResource: "red", ofType: "pcraft")
     }
@@ -716,13 +768,23 @@ struct ContentView: View {
 
     var body: some View {
         productContent
-        .preferredColorScheme(navigation.editing ? .dark : .light)
         .statusBarHidden(navigation.editing)
         .onChange(of: canvas.surfaceRevision) { _, _ in
             if navigation.editing { refreshLayers() }
         }
-        .fileImporter(isPresented: $showLibraryPicker, allowedContentTypes: [.image],
+        .fileImporter(isPresented: $showLibraryPicker, allowedContentTypes: openFileTypes,
                       allowsMultipleSelection: true) { importBatch($0, intoLibrary: true) }
+        .confirmationDialog("导入照片或项目", isPresented: $showImportChoices) {
+            Button("从相册选择") { showAlbumImport = true }
+            Button("从文件选择") { showLibraryPicker = true }
+            Button("取消", role: .cancel) {}
+        }
+        .photosPicker(isPresented: $showAlbumImport, selection: $albumItems,
+                      maxSelectionCount: 64, matching: .images)
+        .onChange(of: albumItems) { _, items in
+            guard !items.isEmpty else { return }
+            importAlbum(items)
+        }
         .alert("Open another document?", isPresented: Binding(
             get: { pendingOpen != nil }, set: { if !$0 { pendingOpen = nil } })) {
             Button("Cancel", role: .cancel) { pendingOpen = nil }
@@ -752,60 +814,6 @@ struct ContentView: View {
                 },
                 secondaryButton: .cancel(Text("取消"))
             )
-        }
-        .sheet(isPresented: $showBatch, onDismiss: {
-            if let path = pendingBatchPhoto {
-                pendingBatchPhoto = nil
-                requestOpen(path)
-            }
-        }) {
-            BatchPanel(batch: batch, output: batchOutput,
-                       pick: { showBatchPicker = true },
-                       open: { path in
-                           library.add([path])
-                           pendingBatchPhoto = path
-                           showBatch = false
-                       }, close: { showBatch = false })
-                .preferredColorScheme(.light)
-                .interactiveDismissDisabled(batch.running || batch.importing)
-                .fileImporter(isPresented: $showBatchPicker, allowedContentTypes: [.image],
-                              allowsMultipleSelection: true) { importBatch($0) }
-        }
-        .fullScreenCover(isPresented: $showCamera, onDismiss: {
-            // The camera page hands this connection's captures to the batch
-            // panel once the cover is out of the way.
-            if let paths = pendingSessionBatch {
-                pendingSessionBatch = nil
-                batch.receive(paths)
-                showBatch = true
-            }
-        }) {
-            CameraControlView(onBatch: { paths in
-                pendingSessionBatch = paths
-                showCamera = false
-            }, openLibrary: {
-                showsProjects = false
-                showCamera = false
-            }, openProjects: {
-                showsProjects = true
-                showCamera = false
-            })
-        }
-        .sheet(isPresented: $showHistory) {
-            HistoryPanel(rows: historyRows,
-                         undo: {
-                             lastReply = canvas.run("edit.undo")
-                             refreshLayers()
-                             refreshHistory()
-                         },
-                         redo: {
-                             lastReply = canvas.run("edit.redo")
-                             refreshLayers()
-                             refreshHistory()
-                         },
-                         select: { jumpHistory(to: $0) },
-                         close: { showHistory = false })
-            .preferredColorScheme(.dark)
         }
         .task {
             guard let action = ProcessInfo.processInfo.environment["PC_UI_ACTION"] else { return }
@@ -1664,69 +1672,29 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
 
-                if cropMode {
-                    CropPanel(selected: cropAspect, select: selectCropRatio)
-                        .background(MobileStyle.chrome)
-                } else if showDesktopTool {
-                    DesktopToolPanel(
-                        tool: desktopTool,
-                        run: { command, params in adjustCommand(command, params) },
-                        close: { selectInspector(nil) },
-                        hasSelection: selectionActive,
-                        activeLayerKind: layers.first(where: { $0.active })?.kind ?? "",
-                        documentSize: docSize,
-                        focusFamily: desktopFocusFamily)
-                        .id("desktop-\(desktopTool.rawValue)-\(desktopFocusFamily ?? "")")
-                        .background(MobileStyle.chrome)
-                } else if showAdjust && adjustCategory == .detail {
-                    DetailAdjustPanel(
-                        close: { closeAdjust(revert: true) },
-                        run: { command, params in adjustCommand(command, params) },
-                        appliesToSelection: selectionActive)
-                        .background(MobileStyle.chrome)
-                } else if showAdjust {
-                    AdjustPanel(close: { closeAdjust(revert: true) },
-                                run: { command, params in adjustCommand(command, params) },
-                                showsHeader: false,
-                                shownCategory: adjustCategory,
-                                appliesToSelection: selectionActive)
-                        .background(MobileStyle.chrome)
-            } else if showAI {
-                aiPanel
-                    .background(MobileStyle.chrome)
-            } else if showText {
-                TextPanel(documentSize: docSize,
-                          run: { command, params in canvas.run(command, params) },
-                          present: {
-                              refreshLayers()
-                              canvas.present()
-                          },
-                          close: { selectInspector(nil) })
-                    .background(MobileStyle.chrome)
-            } else if showLayers {
-                LayersPanel(rows: layers, status: layerStatus,
-                            close: { selectInspector(nil) },
-                            run: { command, params in layerCommand(command, params) },
-                            move: {
-                                selectInspector(nil)
-                                moveMode = true
-                                canvas.status = "移动：拖动画面里的图层"
-                            },
-                            showsHeader: false,
-                            maxHeight: max(160, geo.size.height * 0.5))
-                    .background(MobileStyle.chrome)
-                    .environment(\.colorScheme, .dark)
-            } else if showTransform {
-                TransformPanel(
-                    layerID: layers.first(where: { $0.active })?.id,
-                    layerName: layers.first(where: { $0.active })?.name ?? "",
-                    unavailableReason: layers.first(where: { $0.active })?.transformUnavailableReason
-                        ?? (layers.contains(where: { $0.active }) ? nil : "Select a layer first."),
-                    close: { selectInspector(nil) },
-                    run: { command, params in adjustCommand(command, params) },
-                    showsHeader: false,
-                    commander: transformCommander)
-                    .background(MobileStyle.chrome)
+                if showsEditorPanel {
+                    // One surface for every panel: the host places it, the
+                    // panel brings only its controls. No branch paints chrome.
+                    EditorPanelSurface {
+                        activeEditorPanel
+                    }
+                }
+                if showHistory {
+                    // A page inside the editor, like the Android/Harmony host,
+                    // not a system sheet.
+                    HistoryPanel(rows: historyRows,
+                                 undo: {
+                                     lastReply = canvas.run("edit.undo")
+                                     refreshLayers()
+                                     refreshHistory()
+                                 },
+                                 redo: {
+                                     lastReply = canvas.run("edit.redo")
+                                     refreshLayers()
+                                     refreshHistory()
+                                 },
+                                 select: { jumpHistory(to: $0) },
+                                 close: { showHistory = false })
                 }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1738,7 +1706,11 @@ struct ContentView: View {
                     close: footClose,
                     doneLabel: footDoneLabel,
                     done: footDone,
-                    doneEnabled: showAI ? selectionActive : (cropMode ? cropCanApply : true),
+                    doneEnabled: showAI ? selectionActive
+                        : (cropMode ? cropCanApply
+                           : (showText
+                              ? !textDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              : true)),
                     caption: footCaption,
                     entries: footEntries,
                     selectedEntry: footEntrySelection,
@@ -1754,9 +1726,114 @@ struct ContentView: View {
         .frame(maxWidth: layoutProbeCompact ? 600 : .infinity)
     }
 
+    /// The editor's one panel slot. The branches carry controls only; the
+    /// surface and chrome come from `EditorPanelSurface` at the call site.
+    private var showsEditorPanel: Bool {
+        cropMode || showDesktopTool || showAdjust || showAI || showText || showLayers || showTransform
+    }
+
+    @ViewBuilder private var activeEditorPanel: some View {
+        if cropMode {
+            CropPanel(selected: cropAspect, select: selectCropRatio)
+        } else if showDesktopTool {
+            DesktopToolPanel(
+                tool: desktopTool,
+                run: { command, params in adjustCommand(command, params) },
+                hasSelection: selectionActive,
+                activeLayerKind: layers.first(where: { $0.active })?.kind ?? "",
+                documentSize: docSize,
+                focusFamily: desktopFocusFamily)
+                .id("desktop-\(desktopTool.rawValue)-\(desktopFocusFamily ?? "")")
+        } else if showAdjust && adjustCategory == .detail {
+            DetailAdjustPanel(
+                run: { command, params in adjustCommand(command, params) },
+                appliesToSelection: selectionActive)
+        } else if showAdjust {
+            AdjustPanel(
+                        run: { command, params in adjustCommand(command, params) },
+                        shownCategory: adjustCategory,
+                        appliesToSelection: selectionActive)
+        } else if showAI {
+            aiPanel
+        } else if showText {
+            TextPanel(documentSize: docSize,
+                      text: $textDraft,
+                      size: $textSize,
+                      colorIndex: $textColorIndex,
+                      alignIndex: $textAlignIndex,
+                      commitTick: textCommitTick,
+                      run: { command, params in canvas.run(command, params) },
+                      present: {
+                          refreshLayers()
+                          canvas.present()
+                      },
+                      close: { selectInspector(nil) })
+        } else if showLayers {
+            LayersPanel(rows: layers, status: layerStatus,
+                        run: { command, params in layerCommand(command, params) },
+                        move: {
+                            selectInspector(nil)
+                            moveMode = true
+                            canvas.status = "移动：拖动画面里的图层"
+                        },
+                        maxHeight: max(160, UIScreen.main.bounds.height * 0.5))
+        } else if showTransform {
+            TransformPanel(
+                layerID: layers.first(where: { $0.active })?.id,
+                unavailableReason: layers.first(where: { $0.active })?.transformUnavailableReason
+                    ?? (layers.contains(where: { $0.active }) ? nil : "Select a layer first."),
+                run: { command, params in adjustCommand(command, params) },
+                commander: transformCommander)
+        }
+    }
+
     private var productContent: some View {
         Group {
-            if navigation.editing {
+            if showBatch {
+                // A page, like the Android/Harmony host, not a system sheet.
+                BatchPanel(batch: batch, output: batchOutput,
+                           pick: { showBatchPicker = true },
+                           open: { path in
+                               library.add([path])
+                               pendingBatchPhoto = path
+                               showBatch = false
+                           }, close: { showBatch = false })
+                    .preferredColorScheme(.light)
+                    .fileImporter(isPresented: $showBatchPicker, allowedContentTypes: [.image],
+                                  allowsMultipleSelection: true) { importBatch($0) }
+                    // Opening a result leaves the page; the document opens
+                    // once the page is gone, as the sheet's onDismiss did.
+                    .onDisappear {
+                        if let path = pendingBatchPhoto {
+                            pendingBatchPhoto = nil
+                            requestOpen(path)
+                        }
+                    }
+            } else if showCamera {
+                // A destination, not a cover: switching to 相机 swaps the page
+                // and the tab bar keeps its place, the way 图库 and 项目 do. It
+                // comes first because the UI-test launch action opens the
+                // camera over an editing session.
+                CameraControlView(close: { showCamera = false },
+                                  onBatch: { paths in
+                                      showCamera = false
+                                      // Present the batch panel after the page
+                                      // swap, so one update does not replace the
+                                      // camera page and present a sheet at once.
+                                      DispatchQueue.main.async {
+                                          batch.receive(paths)
+                                          showBatch = true
+                                      }
+                                  },
+                                  openLibrary: {
+                                      showsProjects = false
+                                      showCamera = false
+                                  },
+                                  openProjects: {
+                                      showsProjects = true
+                                      showCamera = false
+                                  })
+            } else if navigation.editing {
                 ZStack {
                     editorContent
                         .allowsHitTesting(!showActions).accessibilityHidden(showActions)
@@ -1779,16 +1856,18 @@ struct ContentView: View {
                             .background(MobileStyle.warm)
                     }
                 }.onAppear { navigation.hasSession = true }
+                    .preferredColorScheme(.dark)
             } else {
                 MobileHome(library: library, hasSession: navigation.hasSession,
                     resume: { navigation.editing = true },
-                    importPhotos: { showLibraryPicker = true },
+                    importPhotos: { showImportChoices = true },
                     openPhoto: { requestOpen($0) }, batch: {
                         batch.receive(library.selectedPaths)
                         showBatch = true
                     }, camera: { showCamera = true },
                     openProject: { requestReplacement(.files) }, newProject: { requestOpen("") },
                     showsProjects: $showsProjects)
+                    .preferredColorScheme(.light)
             }
         }
     }
@@ -1878,6 +1957,14 @@ struct ContentView: View {
         showTransform = panel == .transform
         showDesktopTool = panel == .desktopTool
         showText = panel == .text
+        if panel == .text { resetTextDraft() }
+    }
+
+    private func resetTextDraft() {
+        textDraft = ""
+        textSize = 72
+        textColorIndex = 0
+        textAlignIndex = 1
     }
 
     @MainActor
@@ -1921,7 +2008,6 @@ struct ContentView: View {
                 }
             },
             onClearSelection: { clearSelection() },
-            onClose: { showAI = false },
             onFeather: { selectionFeather = $0 },
             onApplyFeather: { applyFeatherToSelection() },
             onInvert: { runSelectionOp("select.inverse") },
@@ -2216,6 +2302,7 @@ struct ContentView: View {
         } else if showDesktopTool {
             selectInspector(nil)
         } else if showText {
+            resetTextDraft()
             showText = false
         } else {
             selectInspector(nil)
@@ -2248,6 +2335,7 @@ struct ContentView: View {
         if showAdjust { return "完成调整" }
         if showTransform { return "应用变换" }
         if filterMode { return "应用滤镜" }
+        if showText { return "添加文字" }
         return nil
     }
 
@@ -2262,6 +2350,7 @@ struct ContentView: View {
             }
         }
         if filterMode { return { closeFilter(revert: false) } }
+        if showText { return { textCommitTick += 1 } }
         return nil
     }
 
@@ -2779,11 +2868,11 @@ final class CameraModel: ObservableObject {
 }
 
 struct CameraControlView: View {
+    var close: () -> Void = {}
     var onBatch: ([String]) -> Void = { _ in }
     var openLibrary: () -> Void = {}
     var openProjects: () -> Void = {}
 
-    @Environment(\.dismiss) private var dismiss
     @ObservedObject private var camera = CameraModel.shared
     @StateObject private var local = LocalCameraModel()
     /// `PC_UI_CAMERA_SOURCE=local` opens the page on the device camera for
@@ -2820,8 +2909,9 @@ struct CameraControlView: View {
     var body: some View {
         Group {
             if phase == .discovery {
+                // The camera is a root tab: 图库/相机/项目 switch the page, so
+                // the discovery page has no close button of its own.
                 CameraDiscoveryView(
-                    close: { dismiss() },
                     connect: { host, port in
                         source = .tether
                         startedFromDiscovery = true
@@ -2862,7 +2952,7 @@ struct CameraControlView: View {
             snapshot: camera.snapshot,
             status: $status,
             close: {
-                if usesTestShortcut { dismiss() }
+                if usesTestShortcut { close() }
                 else {
                     if source == .local { local.stop() }
                     phase = .discovery

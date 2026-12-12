@@ -24,33 +24,41 @@ let pcTextAligns: [(name: String, symbol: String, value: String)] = [
 
 /// The 文字 panel, one implementation for iOS, Android and Harmony.
 ///
-/// It is an inspector like 滤镜/校正: the host's foot closes it, it has no
-/// title or 收起 button of its own, and it says nothing when it works — the
-/// canvas is the confirmation. A refusal is the only line it ever prints.
+/// It is an inspector like 滤镜/校正: the host's foot closes it and its ✓ adds
+/// the layer, so the panel has no title, no 收起 and no button of its own. The
+/// draft lives in the host, which is what lets ✓ stay disabled until there is
+/// text. It says nothing when it works — the canvas is the confirmation. A
+/// refusal is the only line it ever prints.
 struct TextPanel: View {
     /// The open document's size readout, e.g. "1600×1200": the new layer is
     /// centred in it. The panel never guesses a document size.
     var documentSize: String
+    @Binding var text: String
+    @Binding var size: Double
+    @Binding var colorIndex: Int
+    @Binding var alignIndex: Int
+    /// Incremented by the host's ✓. One tick creates one layer.
+    var commitTick: Int
     var run: (String, String) -> String?
     /// Rebuilds the preview after the layer lands, so closing does not wait
     /// for a composite.
     var present: () -> Void
     var close: () -> Void
 
-    @State private var text = ""
-    @State private var size: Double = 72
-    @State private var colorIndex = 0
-    @State private var alignIndex = 1
     @State private var status = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TextField("输入文字", text: $text)
+        VStack(alignment: .leading, spacing: 8) {
+            // Every host draws the field's own title as the placeholder and
+            // sizes the field to one to two lines, so the panel supplies only
+            // the inset background.
+            TextField("输入文字", text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(size: 15))
+                .font(.system(size: 14))
+                .lineLimit(1...2)
                 .foregroundColor(MobileStyle.chromeLabel)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 9)
+                .padding(.vertical, 8)
                 .background(MobileStyle.chromeInset)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .accessibilityIdentifier("text.field")
@@ -90,16 +98,6 @@ struct TextPanel: View {
                 }
             }
 
-            Button("创建文字图层") { createLayer() }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background(MobileStyle.accent)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .buttonStyle(.plain)
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("text.create")
-
             if !status.isEmpty {
                 Text(status)
                     .font(.system(size: 10.5))
@@ -109,6 +107,7 @@ struct TextPanel: View {
             }
         }
         .editorPanel()
+        .onChange(of: commitTick) { _, _ in createLayer() }
     }
 
     private func createLayer() {

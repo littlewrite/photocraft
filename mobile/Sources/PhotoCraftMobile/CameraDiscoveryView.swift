@@ -4,7 +4,6 @@ import SwiftUI
 /// camera, or resume an existing session. Connecting goes straight to the
 /// monitor; there is no status dashboard in between.
 struct CameraDiscoveryView: View {
-    var close: () -> Void
     var connect: (String, UInt16) -> Void
     var useLocal: () -> Void
     var simulate: () -> Void
@@ -41,6 +40,9 @@ struct CameraDiscoveryView: View {
             }
         }
         .background(MobileStyle.warm)
+        // The container is its own element; without this the id below also
+        // lands on the root rail/tab buttons and hides their own identifiers.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera.discovery")
     }
 
@@ -171,18 +173,6 @@ struct CameraDiscoveryView: View {
                     .foregroundColor(MobileStyle.muted)
             }
             Spacer(minLength: 0)
-            Button(action: close) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(MobileStyle.ink)
-                    .frame(width: 36, height: 36)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: MobileStyle.controlRadius)
-                            .stroke(MobileStyle.hairline, lineWidth: 1)
-                    )
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("关闭相机")
         }
         .padding(.horizontal, MobileStyle.pageInset)
         .padding(.top, 8)

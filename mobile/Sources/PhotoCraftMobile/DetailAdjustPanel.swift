@@ -184,7 +184,6 @@ final class DetailDragKey {
 /// opens its parameter surface; every edit goes through `run` as a real engine
 /// command. The panel keeps layer ids returned by the engine, not document state.
 struct DetailAdjustPanel: View {
-    var close: () -> Void
     /// Runs one command, returns the full `{"ok":…,"result":…}` reply.
     var run: (String, String) -> String?
     var appliesToSelection: Bool = false
@@ -205,6 +204,22 @@ struct DetailAdjustPanel: View {
             if appliesToSelection {
                 SelectionScopeBadge()
             }
+            // The parameter surface stays at the top and the kind switch sits
+            // at the bottom of the panel, next to the category row: sliders and
+            // switches on top, the switcher in the foot tree. Channels with six
+            // sliders scroll here rather than pushing the switch off the phone.
+            ScrollView(.vertical, showsIndicators: false) {
+                surface(for: selected)
+            }
+            .frame(height: surfaceHeight)
+            if !status.isEmpty {
+                Text(status)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(MobileStyle.chromeSecondary)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("detail.status")
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
                     ForEach(AdjDetailKinds.all) { kind in
@@ -217,18 +232,24 @@ struct DetailAdjustPanel: View {
                 }
                 .padding(.vertical, 2)
             }
-            Divider().background(MobileStyle.chromeSecondary.opacity(0.25))
-            surface(for: selected)
-            if !status.isEmpty {
-                Text(status)
-                    .font(.system(size: 10.5))
-                    .foregroundColor(MobileStyle.chromeSecondary)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("detail.status")
-            }
         }
         .editorPanel()
+    }
+
+    /// Height the selected kind's surface asks for. Presets and single values
+    /// fit in one row; channel rows are capped so the panel scrolls instead of
+    /// growing past the canvas.
+    private var surfaceHeight: CGFloat {
+        switch selected.shape {
+        case .oneShot:
+            return 52
+        case .single:
+            return 50
+        case .channels(let channels):
+            return min(CGFloat(channels.count) * 50, 200)
+        case .presets:
+            return 70
+        }
     }
 
     @ViewBuilder
@@ -316,7 +337,7 @@ struct DetailAdjustPanel: View {
         if value(kind, param) == newValue { return }
         values[key(kind, param)] = newValue
         let now = Date()
-        if drag.current == nil || (!drag.open && now.timeIntervalSince(drag.lastTick) > 10) {
+        if drag.current == nil || (!drag.open && now.timeIntervalSince(drag.lastTick) > 1.5) {
             drag.start()
         }
         drag.lastTick = now
@@ -343,7 +364,9 @@ struct DetailAdjustPanel: View {
             #endif
             flush()
             drag.open = false
-            drag.current = nil
+            // Keep the key: an accessibility adjust reports no gesture, so
+            // clearing here would split it into an undo step per sample. The
+            // quiet-spell rule in `set` separates two gestures.
         }
     }
 

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 app=$(cd "$(dirname "$0")/.." && pwd)
+"$app/tools/panel-audit.sh"
 output=${1:?Pass the generated jniLibs directory and at least one Android ABI}
 shift
 if [[ $# == 0 ]]; then

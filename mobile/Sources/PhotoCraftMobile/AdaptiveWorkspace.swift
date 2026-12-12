@@ -38,16 +38,19 @@ struct AdaptiveWorkspace<Canvas: View, Inspector: View>: View {
                     .allowsHitTesting(layout.placement != .overlay && !showsInspector)
                     .accessibilityHidden(layout.placement == .overlay)
                     .offset(x: layout.canvas.minX, y: layout.canvas.minY)
-                inspector
-                    .frame(width: layout.inspector.width, height: layout.inspector.height)
-                    .background(MobileStyle.chrome)
-                    .environment(\.colorScheme, .dark)
-                    .clipped()
-                    .contentShape(Rectangle())
+                // A bottom panel hugs its content and sits on the foot, the way
+                // the iOS reference draws it. The slot above it stays
+                // transparent so a short panel never paints a dark slab over
+                // the canvas; the surface itself comes from the one shared
+                // component, never from the panel.
+                EditorPanelSurface { inspector }
+                    .frame(width: layout.inspector.width)
                     .allowsHitTesting(showsInspector)
                     .accessibilityHidden(!showsInspector)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("editor.inspector")
+                    .frame(width: layout.inspector.width, height: layout.inspector.height,
+                           alignment: layout.placement == .bottom ? .bottom : .topLeading)
                     .offset(x: layout.inspector.minX, y: layout.inspector.minY)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)

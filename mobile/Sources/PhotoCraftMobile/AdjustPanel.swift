@@ -148,13 +148,9 @@ let pcLightFixes: [AdjLightFix] = [
 /// editable, and one drag shares one `coalesce` key, so it is one undo step.
 /// Layer ids come from the create reply; the engine owns them.
 struct AdjustPanel: View {
-    var close: () -> Void
     /// Runs one command and returns the full reply (`{"ok":…,"result":…}`).
     var run: (String, String) -> String?
     var hasFastPreview: () -> Bool = { false }
-    /// The host draws its own edit head (✕ / ✓) on iOS. The Android host has
-    /// no edit head yet, so it keeps the panel's own header.
-    var showsHeader: Bool = true
     /// Set by a host whose edit head carries the category row.
     var shownCategory: AdjCategory? = nil
     /// A selection is the edit's scope: the panel says so and every new
@@ -187,20 +183,6 @@ struct AdjustPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if showsHeader {
-                HStack(spacing: 8) {
-                    Text("调整")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(MobileStyle.chromeLabel)
-                    Spacer(minLength: 0)
-                    Button("收起") { close() }
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(MobileStyle.accent)
-                }
-            }
-            if showsHeader {
-                categoryPills
-            }
             if appliesToSelection {
                 SelectionScopeBadge()
             }
@@ -225,7 +207,7 @@ struct AdjustPanel: View {
                     .accessibilityIdentifier("adjust.slider")
                 parameterStrip
             }
-            if showsHeader || Self.showsDragDebug {
+            if Self.showsDragDebug {
                 Text(status)
                     .font(.system(size: 10.5))
                     .foregroundColor(MobileStyle.chromeSecondary)
@@ -289,20 +271,6 @@ struct AdjustPanel: View {
         }
     }
 
-    private var categoryPills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 2) {
-                ForEach(AdjCategory.allCases, id: \.rawValue) { item in
-                    PanelTab(title: item.title, isSelected: item == category) {
-                        ownCategory = item
-                    }
-                    .accessibilityIdentifier("adjust.category.\(item.rawValue)")
-                }
-            }
-            .padding(.vertical, 2)
-        }
-    }
-
     private func binding(_ field: AdjField) -> Binding<Double> {
         Binding(
             get: { values[field] ?? 0 },
@@ -335,10 +303,9 @@ struct AdjustPanel: View {
         // The Android end event can repeat the last tick's value.
         if values[field] == value { return }
         values[field] = value
-        if dragKey.current == nil || (!dragKey.open && now.timeIntervalSince(dragKey.lastTick) > 10) {
-            // A host that never reports the gesture (accessibility adjust):
-            // the first tick starts the key, and only a quiet spell longer
-            // than any preview render separates it from the next gesture.
+        if dragKey.current == nil || (!dragKey.open && now.timeIntervalSince(dragKey.lastTick) > 1.5) {
+            // Accessibility adjust reports ticks without a gesture; the
+            // first tick starts the key, and a quiet spell separates gestures.
             dragKey.startKey()
         }
         dragKey.lastTick = now
@@ -389,7 +356,9 @@ struct AdjustPanel: View {
             #endif
             flushAdjustment()
             dragKey.open = false
-            dragKey.current = nil
+            // The key stays: an accessibility adjust reports no gesture, so
+            // clearing here would split it into an undo step per sample. The
+            // quiet-spell rule in `set` separates two gestures.
             dragKey.endsSeen += 1
         }
     }

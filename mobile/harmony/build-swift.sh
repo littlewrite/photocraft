@@ -14,6 +14,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 app=$(cd .. && pwd)
+"$app/tools/panel-audit.sh"
 crossswift=$(cd ../../../crossswift && pwd)
 nativeapi=${NATIVEAPI_SWIFT_PATH:-$crossswift/../nativeapi/bindings/swift}
 work="$PWD/.swift"

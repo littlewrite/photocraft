@@ -14,15 +14,10 @@ final class TransformCommander {
 /// history step and Undo takes the layer back.
 struct TransformPanel: View {
     var layerID: Int?
-    var layerName: String
     var unavailableReason: String? = nil
-    var close: () -> Void
     /// Runs one command and returns the full reply (`{"ok":…,"result":…}`).
     var run: (String, String) -> String?
     var runTransform: ((String, @escaping (String?) -> Void) -> Void)? = nil
-    /// The iOS edit head carries the title and the way out; the Android host
-    /// keeps the panel's own header.
-    var showsHeader: Bool = true
     var commander: TransformCommander? = nil
 
     @State private var scale: Double = 100
@@ -31,21 +26,6 @@ struct TransformPanel: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            if showsHeader {
-                HStack(spacing: 8) {
-                    Text("变换").font(.system(size: 17, weight: .semibold))
-                    Text(layerName.isEmpty ? "未选图层" : layerName)
-                        .font(.system(size: 12))
-                        .foregroundColor(MobileStyle.chromeSecondary)
-                        .lineLimit(1)
-                    Spacer()
-                    Button("完成") { close() }
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundColor(MobileStyle.accent)
-                }
-                .padding(.horizontal, 4)
-            }
-
             VStack(spacing: 10) {
                 if let unavailableReason {
                     Text(unavailableReason).font(.system(size: 12))

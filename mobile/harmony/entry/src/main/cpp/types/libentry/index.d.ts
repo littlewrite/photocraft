@@ -14,6 +14,7 @@ export const pollPreview: () => number;
 export const attachNativeAPI: (context: object) => boolean;
 export const detachNativeAPI: (context: object) => boolean;
 export const registerUiRequest: (handler: (what: string) => boolean) => boolean;
+export const registerPublishImage: (handler: (path: string) => boolean) => boolean;
 export const pickedDocumentFd: (fd: number) => number;
 export const pickedImageFd: (fd: number) => number;
 export const pickedBatch: (payload: string) => number;

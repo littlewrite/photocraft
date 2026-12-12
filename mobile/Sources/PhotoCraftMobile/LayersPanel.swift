@@ -60,14 +60,10 @@ struct LayerRow: Identifiable {
 struct LayersPanel: View {
     var rows: [LayerRow]
     var status: String
-    var close: () -> Void
     var run: (String, String) -> Void
     /// Start the canvas move mode for the active layer. 移动 is not a tool
     /// group; it is reached from here.
     var move: (() -> Void)? = nil
-    /// The iOS edit head carries the title and the way out; the Android host
-    /// keeps the panel's own header.
-    var showsHeader: Bool = true
     /// The cap for the scrolling list; the panel is only that tall when its
     /// content does not fit, so a short list leaves the canvas uncovered.
     var maxHeight: CGFloat = 420
@@ -82,9 +78,7 @@ struct LayersPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if showsHeader {
-                header
-            } else if page != "list" {
+            if page != "list" {
                 HStack {
                     control("返回", action: backToList)
                     Spacer()
@@ -116,19 +110,6 @@ struct LayersPanel: View {
             return 280
         default:
             return CGFloat(rows.count) * 56
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Text("图层 \(rows.count)")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(MobileStyle.chromeLabel)
-            Spacer()
-            if page != "list" {
-                control("返回", action: backToList)
-            }
-            control("收起", action: close)
         }
     }
 

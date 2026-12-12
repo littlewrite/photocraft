@@ -157,10 +157,6 @@ struct PanelSliderRow: View {
             Slider(value: $value, in: range, step: step, onEditingChanged: { editing in
                 onEditingChanged?(editing)
             })
-            // Let the track fill the row. The CrossSwift Slider has a 120 pt
-            // minimum but no maximum, so without this it keeps its ideal width
-            // and leaves a gap before the readout on Android/Harmony.
-            .frame(maxWidth: .infinity)
             .tint(MobileStyle.accent)
             Text(text)
                 .font(.system(size: 11).monospacedDigit())
@@ -223,6 +219,26 @@ struct SelectionScopeChip: View {
         .buttonStyle(.plain)
         .accessibilityLabel("清除选区")
         .accessibilityIdentifier("editor.selection.clear")
+    }
+}
+
+/// The one surface every editor panel sits on. A host decides where the panel
+/// goes and how tall the slot is; the chrome, the dark scheme and the hit shape
+/// live here, so a panel never paints a card or a header of its own.
+struct EditorPanelSurface<Content: View>: View {
+    var content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(MobileStyle.chrome)
+            .environment(\.colorScheme, .dark)
+            .clipped()
+            .contentShape(Rectangle())
     }
 }
 
